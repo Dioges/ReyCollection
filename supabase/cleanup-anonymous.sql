@@ -4,11 +4,14 @@
 --   * são anônimos;
 --   * foram criados há mais de 30 dias;
 --   * não usaram nenhuma sessão nos últimos 30 dias;
---   * não têm jogos (sem linha em collections, ou com a lista vazia).
--- Contas anônimas com jogos nunca são apagadas: podem ser de alguém que usa o app sem login.
+--   * não têm jogos (sem linha em collections, ou com a lista vazia), ou tiveram os jogos levados
+--     para uma conta existente há mais de 30 dias (collections.transferred_at, gravado pelo app
+--     no fluxo "Já tem uma conta? Entrar").
+-- Contas anônimas com jogos que não foram transferidos nunca são apagadas: podem ser de alguém
+-- que usa o app sem login.
 -- A linha em public.collections é removida junto (on delete cascade).
 --
--- Rode no SQL Editor do Supabase. A parte 1 cria a função; a parte 2 agenda a execução diária.
+-- Rode no SQL Editor do Supabase, depois de schema.sql (que cria a coluna transferred_at). A parte 1 cria a função; a parte 2 agenda a execução diária.
 
 -- 1) Função de limpeza: devolve quantas contas foram apagadas.
 create or replace function public.cleanup_abandoned_anonymous_users()
@@ -29,7 +32,9 @@ begin
     )
     and not exists (
       select 1 from public.collections c
-      where c.user_id = u.id and jsonb_array_length(c.games) > 0
+      where c.user_id = u.id
+        and jsonb_array_length(c.games) > 0
+        and (c.transferred_at is null or c.transferred_at > now() - interval '30 days')
     );
   get diagnostics removed = row_count;
   return removed;
@@ -54,4 +59,5 @@ select cron.schedule(
 -- select count(*) from auth.users u
 -- where u.is_anonymous and u.created_at < now() - interval '30 days'
 --   and not exists (select 1 from auth.sessions s where s.user_id = u.id and s.updated_at > now() - interval '30 days')
---   and not exists (select 1 from public.collections c where c.user_id = u.id and jsonb_array_length(c.games) > 0);
+--   and not exists (select 1 from public.collections c where c.user_id = u.id and jsonb_array_length(c.games) > 0
+--                   and (c.transferred_at is null or c.transferred_at > now() - interval '30 days'));

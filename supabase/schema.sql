@@ -25,3 +25,61 @@ alter table public.collections add constraint collections_games_limits check (
   and jsonb_array_length(games) <= 5000
   and pg_column_size(games) <= 5 * 1024 * 1024
 );
+
+-- Marca a coleção de uma sessão anônima cujos jogos foram levados para uma conta existente
+-- ("Já tem uma conta? Entrar"). A limpeza de cleanup-anonymous.sql apaga essas sessões depois de 30 dias.
+-- O app limpa a marca se o login não for concluído e a sessão anônima continuar em uso.
+alter table public.collections add column if not exists transferred_at timestamptz;
+
+-- Limite de pesquisas na IGDB por usuário (inclusive anônimo), para que um script não esgote a cota
+-- da IGDB. A Edge Function "igdb" chama igdb_consume_search() antes de cada pesquisa que não está em cache.
+-- A tabela não tem políticas: só a função (security definer) lê e grava.
+create table if not exists public.igdb_usage (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  minute_start timestamptz not null default now(),
+  minute_count integer not null default 0,
+  day_start timestamptz not null default now(),
+  day_count integer not null default 0
+);
+
+alter table public.igdb_usage enable row level security;
+revoke all on table public.igdb_usage from anon, authenticated;
+
+-- Conta uma pesquisa do usuário atual. Devolve false se ele passou de 20 pesquisas por minuto
+-- ou de 300 por dia (nesse caso a pesquisa não é contada).
+create or replace function public.igdb_consume_search()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  rec public.igdb_usage;
+begin
+  if uid is null then
+    return false;
+  end if;
+  insert into public.igdb_usage (user_id) values (uid) on conflict (user_id) do nothing;
+  select * into rec from public.igdb_usage where user_id = uid for update;
+  if rec.minute_start < now() - interval '1 minute' then
+    rec.minute_start := now();
+    rec.minute_count := 0;
+  end if;
+  if rec.day_start < now() - interval '1 day' then
+    rec.day_start := now();
+    rec.day_count := 0;
+  end if;
+  if rec.minute_count >= 20 or rec.day_count >= 300 then
+    return false;
+  end if;
+  update public.igdb_usage
+     set minute_start = rec.minute_start, minute_count = rec.minute_count + 1,
+         day_start = rec.day_start, day_count = rec.day_count + 1
+   where user_id = uid;
+  return true;
+end;
+$$;
+
+revoke all on function public.igdb_consume_search() from public, anon;
+grant execute on function public.igdb_consume_search() to authenticated;

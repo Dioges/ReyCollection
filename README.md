@@ -15,11 +15,13 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 ## Configurar o Supabase
 
 1. Crie um projeto no [Supabase](https://supabase.com/dashboard).
-2. No SQL Editor do projeto, execute o conteúdo de `supabase/schema.sql` para criar a tabela e as políticas de segurança.
+2. No SQL Editor do projeto, execute o conteúdo de `supabase/schema.sql` para criar as tabelas, as políticas de segurança e o limite de pesquisas na IGDB. O arquivo pode ser executado de novo sem perder dados; faça isso sempre que ele mudar.
 3. Em **Authentication > Sign In / Providers**, habilite **Allow anonymous sign-ins** e configure os provedores Google e/ou Apple. A aplicação usa uma sessão anônima até a pessoa vincular uma conta.
 4. Em **Project Settings > API**, copie a URL do projeto e a chave **publishable** (ou a chave legada `anon`). Preencha esses valores em `supabase-config.js`.
 5. Em **Authentication > URL Configuration**, defina o endereço do site no Vercel (o domínio de produção, ex.: `https://SEU-PROJETO.vercel.app/`) como **Site URL** e adicione-o à lista de redirecionamentos permitidos. Adicione também `http://127.0.0.1:3000/` para desenvolvimento local. Para testar login em deploys de pré-visualização, inclua o padrão dos endereços de preview do Vercel na mesma lista.
 6. Ative o vínculo manual de identidades em **Authentication > Settings** para que uma coleção anônima possa ser associada a uma conta Google ou Apple.
+7. Depois do `schema.sql`, execute `supabase/cleanup-anonymous.sql` para agendar a limpeza diária de sessões anônimas abandonadas: as que não têm jogos e as que levaram os jogos para uma conta existente há mais de 30 dias. Sessões anônimas com jogos próprios nunca são apagadas.
+8. Em **Authentication > Rate Limits**, confira o limite de logins anônimos por IP: cada visita nova cria uma sessão anônima.
 
 A chave publishable/anon pode ficar no código do site. Nunca coloque uma chave `service_role` nesse arquivo. O acesso aos jogos é restringido pelas políticas RLS da tabela.
 
@@ -49,6 +51,8 @@ A pesquisa IGDB, tanto no site publicado quanto no desenvolvimento local, usa a 
 4. Publique a função com `supabase functions deploy igdb`.
 
 A aplicação chama essa função para buscar jogos e carregar as opções de filtros. O segredo da Twitch fica no ambiente da função.
+
+Para proteger a cota da IGDB, cada usuário pode fazer até 20 pesquisas por minuto e 300 por dia. O controle fica na função `igdb_consume_search` de `schema.sql`, por isso execute o `schema.sql` antes de publicar a função; sem ele, a pesquisa responde com erro. Pesquisas repetidas nos últimos 10 minutos vêm de um cache da função e não contam no limite. Para mudar os limites, altere os números na função SQL e a mensagem em `supabase/functions/igdb/index.ts`.
 
 ## Desenvolvimento local
 

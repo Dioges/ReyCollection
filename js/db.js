@@ -88,9 +88,23 @@ export async function initializeDatabase() {
     if (legacy !== null) localStorage.removeItem(LEGACY_STORAGE_KEY);
   }
 
+  // A sessão anônima tinha começado a entrar numa conta, mas o login não foi concluído e ela continua em uso:
+  // desfaz a marca de coleção transferida, senão a limpeza automática poderia apagá-la.
+  if (user.is_anonymous && row?.transferred_at) await setTransferred(user.id, false);
+
   ready = true;
   renderAccount();
   $('#save-status').textContent = '● Coleção sincronizada com o banco';
+}
+
+// Marca (ou desmarca) a coleção anônima como levada para uma conta. A marca permite que
+// cleanup-anonymous.sql apague a sessão anônima abandonada. Falhar aqui não impede o login:
+// no pior caso a sessão anônima fica guardada, como antes.
+async function setTransferred(userId, transferred) {
+  const { error } = await client.from('collections')
+    .update({ transferred_at: transferred ? new Date().toISOString() : null })
+    .eq('user_id', userId);
+  if (error) console.error('transferred_at', error);
 }
 
 function renderAccount() {
@@ -152,17 +166,20 @@ export async function authenticate(provider, mode) {
       if (error) throw error;
     } else {
       sessionStorage.setItem(PENDING_AUTH_KEY, JSON.stringify(state.games));
+      if (user?.is_anonymous) await setTransferred(user.id, true);
       const { error } = await client.auth.signInWithOAuth({ provider, options });
       if (error) throw error;
     }
   } catch (error) {
+    if (mode !== 'link' && user?.is_anonymous) await setTransferred(user.id, false);
     status.textContent = databaseError(error);
     buttons.forEach((button) => { button.disabled = false; });
   }
 }
 
+// select('*') para não quebrar se a coluna transferred_at ainda não existir (schema.sql não reexecutado).
 async function fetchRemote(userId) {
-  const { data, error } = await client.from('collections').select('games,updated_at').eq('user_id', userId).maybeSingle();
+  const { data, error } = await client.from('collections').select('*').eq('user_id', userId).maybeSingle();
   if (error) throw error;
   return data;
 }

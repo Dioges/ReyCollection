@@ -10,6 +10,45 @@ let tokenExpiresAt = 0;
 let cachedFilters: { platforms: any[]; genres: any[]; themes: any[] } | null = null;
 let filtersExpiresAt = 0;
 
+// Cache das pesquisas recentes nesta instância da função: repetir uma pesquisa não gasta a cota da IGDB
+// nem a do usuário. Map mantém a ordem de inserção, então o primeiro item é o mais antigo.
+const SEARCH_CACHE_TTL = 10 * 60 * 1000;
+const SEARCH_CACHE_MAX = 200;
+const searchCache = new Map<string, { games: unknown[]; expiresAt: number }>();
+
+function cachedSearch(key: string) {
+  const entry = searchCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    searchCache.delete(key);
+    return null;
+  }
+  return entry.games;
+}
+
+function storeSearch(key: string, games: unknown[]) {
+  searchCache.delete(key);
+  searchCache.set(key, { games, expiresAt: Date.now() + SEARCH_CACHE_TTL });
+  while (searchCache.size > SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value!);
+}
+
+// Conta uma pesquisa na cota do usuário (função igdb_consume_search em supabase/schema.sql).
+// Usa o token de quem chamou, então o banco sabe de quem é a cota (auth.uid()).
+async function consumeSearchQuota(request: Request) {
+  const url = Deno.env.get('SUPABASE_URL');
+  const apikey = request.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
+  const response = await fetch(`${url}/rest/v1/rpc/igdb_consume_search`, {
+    method: 'POST',
+    headers: { apikey, Authorization: request.headers.get('Authorization') || '', 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!response.ok) {
+    console.error('igdb_consume_search', response.status, await response.text());
+    throw new Error('Não foi possível verificar o limite de pesquisas. Tente novamente.');
+  }
+  return (await response.json()) === true;
+}
+
 async function getAccessToken() {
   if (accessToken && Date.now() < tokenExpiresAt) return accessToken;
   const clientId = Deno.env.get('TWITCH_CLIENT_ID');
@@ -98,7 +137,17 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
     if (body.action === 'search') {
       const query = String(body.q || '').trim().slice(0, 100);
       if (query.length < 2) return json({ error: 'Digite pelo menos 2 caracteres para pesquisar.' }, 400);
-      return json({ games: await searchGames(query, String(body.platform || ''), String(body.genre || '')) });
+      const platform = String(body.platform || '');
+      const genre = String(body.genre || '');
+      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre]);
+      const cached = cachedSearch(key);
+      if (cached) return json({ games: cached });
+      if (!await consumeSearchQuota(request)) {
+        return json({ error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' }, 429);
+      }
+      const games = await searchGames(query, platform, genre);
+      storeSearch(key, games);
+      return json({ games });
     }
     return json({ error: 'Ação inválida.' }, 400);
   } catch (error) {
