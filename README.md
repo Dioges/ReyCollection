@@ -126,4 +126,4 @@ npm run test:e2e
 
 O Playwright sobe o `server.mjs` sozinho na porta 3100 (mude com `E2E_PORT`). Para usar o Edge ou o Chrome já instalados em vez do Chromium baixado, rode com `PW_CHANNEL=msedge` ou `PW_CHANNEL=chrome`. O CSV de `tests/e2e/fixtures/gameeye.csv` tem dados inventados no formato do GameEye.
 
-No GitHub, o workflow `.github/workflows/testes.yml` confere a sintaxe dos módulos e roda os testes do Node e os do navegador a cada push e pull request.
+No GitHub, o workflow `.github/workflows/testes.yml` confere a sintaxe dos módulos e roda os testes do Node e os do navegador a cada push e pull request. Um segundo job roda `deno check` na função `supabase/functions/igdb`, para um erro de tipo aparecer antes do deploy da função. Para conferir localmente, com o [Deno](https://deno.com) instalado: `deno check --node-modules-dir=none supabase/functions/igdb/index.ts`.
