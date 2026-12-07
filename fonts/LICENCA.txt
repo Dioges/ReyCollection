@@ -1,0 +1,7 @@
+Fontes usadas pela Rey Collection, baixadas do Google Fonts (arquivos variáveis WOFF2, alfabetos latino e latino estendido).
+
+DM Sans: Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
+Manrope: Copyright 2018 The Manrope Project Authors (https://github.com/sharanda/manrope)
+
+As duas são distribuídas sob a SIL Open Font License, versão 1.1:
+https://openfontlicense.org

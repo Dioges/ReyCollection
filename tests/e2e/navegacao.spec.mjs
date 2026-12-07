@@ -39,3 +39,15 @@ test('o tema escuro fica salvo', async ({ page }) => {
   await expect(page.locator('#save-status')).toHaveText(/sincronizada/);
   await expect(page.locator('body')).toHaveClass(/\bdark\b/);
 });
+
+test('as fontes vêm do próprio site, sem o Google Fonts', async ({ page }) => {
+  const external = [];
+  page.on('request', (request) => {
+    if (/fonts\.(googleapis|gstatic)\.com/.test(request.url())) external.push(request.url());
+  });
+  await openApp(page, 'inicio');
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
+  expect(new Set(loaded)).toEqual(new Set(['DM Sans', 'Manrope']));
+  expect(external).toEqual([]);
+});

@@ -7,15 +7,15 @@ import { fileURLToPath } from 'node:url';
 // do Supabase (supabase/functions/igdb), então nenhuma credencial é necessária aqui.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml' };
+const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml', '.woff2':'font/woff2' };
 const publicFiles = {
   '/index.html':path.join(ROOT, 'index.html'),
   '/styles.css':path.join(ROOT, 'styles.css'),
   '/favicon.svg':path.join(ROOT, 'favicon.svg'),
   '/supabase-config.js':path.join(ROOT, 'supabase-config.js')
 };
-// Módulos do app: só js/<nome>.js (letras minúsculas e hífen), sem subpastas nem "..".
-const resolveFile = (pathname) => publicFiles[pathname] || (/^\/js\/[a-z-]+\.js$/.test(pathname) ? path.join(ROOT, pathname) : undefined);
+// Módulos do app (js/<nome>.js) e fontes (fonts/<nome>.woff2): letras minúsculas e hífen, sem subpastas nem "..".
+const resolveFile = (pathname) => publicFiles[pathname] || (/^\/(js\/[a-z-]+\.js|fonts\/[a-z-]+\.woff2)$/.test(pathname) ? path.join(ROOT, pathname) : undefined);
 
 createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { 'Allow':'GET, HEAD' }).end(); return; }
