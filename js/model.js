@@ -1,4 +1,5 @@
 // Regras de dados da coleção. Funções puras, sem DOM nem rede, para poderem ser testadas no Node.
+import { canonicalPlatform } from './platforms.js';
 
 export const STATUSES = ['Quero jogar', 'Jogando', 'Finalizado', 'Pausado'];
 
@@ -27,7 +28,9 @@ export function normalizeGame(raw, index = 0) {
   return {
     id: String(raw.id ?? '').trim() || `import-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
     title,
-    platform: text(raw.platform, 100) || 'Outro',
+    // Nomes antigos ou da IGDB viram o nome da lista (ex.: "Sega Mega Drive/Genesis" → "Mega Drive/Genesis"),
+    // para a mesma plataforma não aparecer duas vezes. A coleção é regravada assim na próxima alteração.
+    platform: canonicalPlatform(text(raw.platform, 100)) || 'Outro',
     genre: text(raw.genre, 200),
     status: STATUSES.includes(raw.status) ? raw.status : 'Quero jogar',
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 10 ? rating : '',

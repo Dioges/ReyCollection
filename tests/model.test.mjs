@@ -20,6 +20,17 @@ test('normalizeGame descarta itens sem título e corrige campos inválidos', () 
   assert.equal(g.coverImage, null);
   assert.equal(g.igdbId, 7);
   assert.equal(normalizeGame({ title: 'X', rating: 0 }).rating, 0);
+  assert.equal(normalizeGame({ title: 'X' }).platform, 'Outro');
+});
+
+test('normalizeGame unifica nomes antigos de plataforma', () => {
+  const platformOf = (platform) => normalizeGame({ id: 'a', title: 'X', platform }).platform;
+  assert.equal(platformOf('Sega Mega Drive/Genesis'), 'Mega Drive/Genesis');
+  assert.equal(platformOf('PC (Microsoft Windows)'), 'PC');
+  assert.equal(platformOf('SNES'), 'Super Nintendo Entertainment System');
+  assert.equal(platformOf('Nintendo Switch 2'), 'Nintendo Switch 2');
+  assert.equal(platformOf('Mac'), 'Mac');
+  assert.equal(platformOf('Outro'), 'Outro');
 });
 
 test('normalizeGames remove ids repetidos mantendo o primeiro', () => {
