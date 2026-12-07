@@ -1,0 +1,5 @@
+# Todos os arquivos de texto ficam com fim de linha LF, no repositório e na cópia de trabalho,
+# para que editores no Windows não gerem diffs de linhas inteiras.
+* text=auto eol=lf
+*.png binary
+*.ico binary
