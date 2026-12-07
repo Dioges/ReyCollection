@@ -23,11 +23,29 @@ function toggleWishlist(game) {
     : 'Não foi possível salvar; a alteração foi desfeita.'));
 }
 
+// Devolve um jogo excluído à mesma posição da lista (botão Desfazer do aviso).
+function restoreGame(game, index) {
+  if (state.games.some((g) => g.id === game.id)) return;
+  const restored = { ...game, updatedAt: Date.now() };
+  commit(() => {
+    const next = [...state.games];
+    next.splice(Math.min(index, next.length), 0, restored);
+    state.games = next;
+  }, { changed: [game.id] }).then((ok) => notify(ok ? 'Jogo restaurado.' : 'Não foi possível restaurar o jogo.'));
+}
+
+// Exclui na hora, sem confirmação; o aviso oferece Desfazer por alguns segundos.
 function deleteGame(game) {
-  if (!confirm(`Excluir “${game.title}” da sua coleção?`)) return;
+  const index = state.games.findIndex((g) => g.id === game.id);
   commit(() => {
     state.games = state.games.filter((g) => g.id !== game.id);
-  }, { deleted: [game.id] }).then((ok) => notify(ok ? 'Jogo excluído da coleção.' : 'Não foi possível excluir; o jogo foi restaurado.'));
+  }, { deleted: [game.id] }).then((ok) => {
+    if (!ok) {
+      notify('Não foi possível excluir; o jogo foi restaurado.');
+      return;
+    }
+    notify(`“${game.title}” excluído.`, { label: 'Desfazer', onClick: () => restoreGame(game, index) });
+  });
 }
 
 function handleGameAction(button) {

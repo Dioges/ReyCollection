@@ -15,12 +15,30 @@ const paletteOf = (g) => palettes[(Number(g.cover) || 0) % palettes.length];
 const hasRating = (g) => g.rating !== '' && g.rating != null;
 
 let toastTimer;
-export function notify(message) {
+// Mostra um aviso. Com action ({ label, onClick }), o aviso ganha um botão (ex.: Desfazer) e fica mais tempo.
+export function notify(message, action = null) {
   const toast = $('#toast');
-  toast.textContent = message;
+  const hide = () => toast.classList.remove('show');
+  const text = document.createElement('span');
+  text.className = 'toast-text';
+  text.textContent = message;
+  toast.replaceChildren(text);
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      clearTimeout(toastTimer);
+      hide();
+      action.onClick();
+    }, { once: true });
+    toast.append(button);
+  }
+  toast.classList.toggle('has-action', Boolean(action));
   toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  toastTimer = setTimeout(hide, action ? 6000 : 2600);
 }
 
 function coverMarkup(g) {
