@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 // do Supabase (supabase/functions/igdb), então nenhuma credencial é necessária aqui.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8' };
+const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml' };
 const publicFiles = {
   '/index.html':path.join(ROOT, 'index.html'),
   '/styles.css':path.join(ROOT, 'styles.css'),
+  '/favicon.svg':path.join(ROOT, 'favicon.svg'),
   '/supabase-config.js':path.join(ROOT, 'supabase-config.js')
 };
 // Módulos do app: só js/<nome>.js (letras minúsculas e hífen), sem subpastas nem "..".
