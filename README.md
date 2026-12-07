@@ -84,3 +84,7 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 | `backup.js` | Exportação e importação do backup em JSON. |
 
 `model.js` e `format.js` não dependem do navegador e podem ser importados diretamente no Node para testes.
+
+## Testes
+
+Rode `npm test` (Node 18 ou superior). Os testes ficam em `tests/` e cobrem as regras de dados (`model.js`), a formatação (`format.js`) e a conversão de plataformas da IGDB. No GitHub, o workflow `.github/workflows/testes.yml` roda os mesmos testes e confere a sintaxe dos módulos a cada push.

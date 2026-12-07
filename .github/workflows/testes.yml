@@ -1,0 +1,22 @@
+# Roda os testes e confere a sintaxe dos módulos a cada push e pull request.
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sintaxe dos módulos
+        run: for file in js/*.js server.mjs; do node --check "$file"; done
+      - name: Testes
+        run: npm test
