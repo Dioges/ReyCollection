@@ -188,3 +188,10 @@ test('funções de formatação', () => {
   assert.equal(shortTitle('The Legend of Zelda: Tears'), 'The Legend of');
   assert.equal(joinWithinLimit(['Ação', 'Aventura', 'RPG'], 14), 'Ação, Aventura');
 });
+
+test('normalizeGame guarda finishedAt só para jogos finalizados e com data válida', () => {
+  assert.equal(normalizeGame({ title: 'A', status: 'Finalizado', finishedAt: '2026-03-04' }).finishedAt, '2026-03-04');
+  assert.equal(normalizeGame({ title: 'A', status: 'Finalizado', finishedAt: '2026-3-4' }).finishedAt, '');
+  assert.equal(normalizeGame({ title: 'A', status: 'Jogando', finishedAt: '2026-03-04' }).finishedAt, '');
+  assert.equal(normalizeGame({ title: 'A', status: 'Finalizado' }).finishedAt, '');
+});

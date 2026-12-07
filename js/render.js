@@ -1,10 +1,11 @@
 // Desenho da interface: cards, painéis, filtros da coleção, troca de tela e avisos.
 import { $, $$, esc } from './dom.js';
-import { money, shortTitle, slug } from './format.js';
+import { money, shortTitle, slug, todayLocal } from './format.js';
 import { platformIcon, platformTypeLabel } from './icons.js';
 import { coverUrl, isImageId, palettes } from './model.js';
 import { platformFamily } from './platforms.js';
 import { state } from './state.js';
+import { collectionStats, describeMonths, NO_DATE } from './stats.js';
 
 const VIEW_TITLES = { inicio: 'Visão geral', colecao: 'Minha coleção', wishlist: 'Lista de desejos' };
 const PLATFORM_BAR_COLORS = ['#d7be67', '#8dbf9b', '#b59ad8', '#de9b77'];
@@ -122,6 +123,62 @@ export function renderPlatforms() {
     : '<div class="wishlist-empty">Sua coleção ainda não tem jogos.</div>';
 }
 
+// Painel "Seus números": linhas com barra proporcional ao maior valor (no máximo MAX_ROWS; o resto vira "Outras").
+const MAX_ROWS = 6;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const number = (value, digits = 1) => value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function barList(groups, { value, detail, label = (g) => g.key, others = 'Outras', empty }) {
+  if (!groups.length) return `<div class="wishlist-empty">${empty}</div>`;
+  let rows = groups;
+  if (groups.length > MAX_ROWS) {
+    const rest = groups.slice(MAX_ROWS - 1);
+    rows = [...groups.slice(0, MAX_ROWS - 1), {
+      key: others, other: true, total: rest.reduce((s, g) => s + g.total, 0), count: rest.reduce((s, g) => s + g.count, 0),
+    }];
+  }
+  // A linha "Outras" soma vários grupos: não entra na escala, para não encolher as barras dos demais.
+  const max = Math.max(...rows.filter((g) => !g.other).map(value)) || 1;
+  const width = (g) => Math.min(100, Math.max(2, Math.round((value(g) / max) * 100)));
+  return rows.map((g) => `<div class="bar-row${g.key === NO_DATE || g.other ? ' muted' : ''}"><div class="platform-info"><span>${esc(label(g))}</span><span>${esc(detail(g))}</span></div>`
+    + `<div class="platform-track"><i style="width:${width(g)}%"></i></div></div>`).join('');
+}
+
+function renderNumbers() {
+  const stats = collectionStats(state.games, todayLocal());
+  const games = (g) => plural(g.count, 'jogo', 'jogos');
+  $('#spending-year').innerHTML = barList(stats.spendingByYear, {
+    value: (g) => g.total, detail: (g) => `${money(g.total)} · ${games(g)}`, others: 'Anos anteriores',
+    empty: 'Informe o valor pago dos jogos para ver quanto gastou em cada ano.',
+  });
+  $('#spending-platform').innerHTML = barList(stats.spendingByPlatform, {
+    value: (g) => g.total, detail: (g) => `${money(g.total)} · ${games(g)}`,
+    empty: 'Informe o valor pago dos jogos para ver os gastos por plataforma.',
+  });
+  const undated = stats.finishedByYear.find((g) => g.key === NO_DATE);
+  $('#finished-year').innerHTML = barList(stats.finishedByYear, {
+    value: (g) => g.count, detail: games, others: 'Anos anteriores',
+    empty: 'Nenhum jogo finalizado ainda.',
+  }) + (undated ? `<p class="stats-hint">Para ${undated.count === 1 ? 'o jogo finalizado' : 'os jogos finalizados'} sem data, preencha “Finalizado em” na edição.</p>` : '');
+
+  const { rating, media, backlog } = stats;
+  const owned = media.physical + media.digital;
+  const physicalShare = owned ? Math.round((media.physical / owned) * 100) : 0;
+  let pace;
+  if (!backlog.queue) pace = 'Nenhum jogo esperando na fila.';
+  else if (backlog.months === null) pace = 'Finalize jogos (com a data de término) para ver em quanto tempo a fila acaba.';
+  else pace = `No ritmo dos últimos 12 meses (${plural(backlog.finishedLastYear, 'jogo finalizado', 'jogos finalizados')}), a fila acaba em ${describeMonths(backlog.months)}.`;
+  $('#stats-summary').innerHTML = `<div class="summary-item"><span class="summary-label">Média das notas</span>`
+    + `<strong class="summary-value" id="stats-rating">${rating.average === null ? '—' : number(rating.average)}</strong>`
+    + `<small>${rating.count ? `de ${plural(rating.count, 'jogo avaliado', 'jogos avaliados')}` : 'Nenhum jogo com nota ainda.'}</small></div>`
+    + `<div class="summary-item"><span class="summary-label">Físicos × digitais</span>`
+    + `<div class="media-split" role="img" aria-label="${plural(media.physical, 'jogo físico', 'jogos físicos')} e ${plural(media.digital, 'digital', 'digitais')}"><i style="width:${physicalShare}%"></i></div>`
+    + `<small id="stats-media"><i class="swatch physical" aria-hidden="true"></i>${plural(media.physical, 'físico', 'físicos')} · <i class="swatch digital" aria-hidden="true"></i>${plural(media.digital, 'digital', 'digitais')}</small></div>`
+    + `<div class="summary-item"><span class="summary-label">Fila “Quero jogar”</span>`
+    + `<strong class="summary-value" id="stats-queue">${backlog.queue}</strong>`
+    + `<small id="stats-pace">${esc(pace)}${backlog.paused ? ` Há também ${plural(backlog.paused, 'jogo pausado', 'jogos pausados')}.` : ''}</small></div>`;
+}
+
 function renderWishlistPreview() {
   const preview = wishes().slice(0, 3);
   $('#wishlist-preview').innerHTML = preview.length
@@ -140,6 +197,7 @@ function renderHome() {
     ? recent.map((g) => card(g)).join('')
     : empty('Sua coleção começa aqui', 'Adicione seu primeiro jogo e comece a organizar suas aventuras.', 'Adicionar jogo');
   renderWishlistPreview();
+  renderNumbers();
 }
 
 const splitGenres = (genre) => (genre || '').split(',').map((name) => name.trim()).filter(Boolean);

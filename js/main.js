@@ -3,7 +3,7 @@ import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
 import { bindCoversDialog, choosePendingCover, openCoversDialog, startCovers, stopCovers } from './covers.js';
 import { authenticate, commit, databaseError, initializeDatabase, OFFLINE_MESSAGE, refreshFromRemote, signOut } from './db.js';
-import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
+import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm, syncFinishedField } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
 import { normalizeGames } from './model.js';
@@ -160,6 +160,7 @@ function bindEvents() {
   document.addEventListener('click', handleClick);
   document.addEventListener('keydown', handleKeydown);
   $('#game-form').addEventListener('submit', submitGameForm);
+  $('#game-status').addEventListener('change', () => syncFinishedField(true));
 
   $('#igdb-search-submit').addEventListener('click', searchIgdb);
   $('#igdb-search-input').addEventListener('keydown', (event) => {

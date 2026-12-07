@@ -5,6 +5,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 ## Recursos
 
 - Painel com total de jogos, finalizados, em andamento, valor investido e distribuição por plataforma.
+- **Seus números**, na visão geral: gastos por ano e por plataforma, jogos finalizados por ano, média das notas, físicos × digitais e quanto falta para acabar a fila "Quero jogar" no ritmo dos últimos 12 meses. Os finalizados por ano usam o campo **Finalizado em**, que aparece no formulário quando o status é Finalizado (vem com a data de hoje); jogos finalizados antes dele existir contam como "Sem data" até a data ser preenchida.
 - Cadastro e edição de título, plataforma, mídia (física ou digital), gênero, status, nota, preço, data e observações, com aviso ao cadastrar um jogo que parece repetido. Um clique no jogo abre a edição, onde também dá para excluí-lo.
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
 - Capas da IGDB: busca no formulário do jogo ou em lote para todos os jogos sem capa (**Buscar capas**, na janela do perfil). Os jogos aparecem como caixas, com a faixa da plataforma em cima.

@@ -63,3 +63,18 @@ body.dark .delete-button{border-color:#5a3a3d;color:#e58b8b}body.dark .delete-bu
 body.dark .select-toggle.active{background:var(--accent);border-color:var(--accent);color:#17191d}
 body.dark .selection-bar{background:#262c35;border:1px solid #3a404a}
 @media(max-width:560px){.view-toggle{grid-row:1}.select-toggle{grid-column:3;grid-row:2}.selection-bar{display:grid;grid-template-columns:1fr auto;gap:8px}.selection-bar select{grid-column:1/-1;max-width:none;min-width:0}.selection-bar .add-button{margin:0}}
+/* Painel "Seus números" (estatísticas) */
+.stats-panels{margin-top:0}
+.bar-list{display:grid;gap:12px}
+.bar-row .platform-track i{background:#d8bf67}
+.bar-row.muted .platform-track i{background:#b9bcc2}
+.bar-row.muted .platform-info span:first-child{color:var(--muted)}
+.stats-hint{font-size:11px;color:var(--muted);margin:14px 0 0}
+.stats-summary{display:grid;gap:16px}
+.summary-item{display:grid;gap:5px}
+.summary-label{font-size:11px;font-weight:600;color:var(--muted)}
+.summary-value{font:700 24px Manrope;letter-spacing:-.6px}
+.summary-item small{font-size:11px;color:#94979d;line-height:1.5}
+.media-split{height:8px;border-radius:5px;background:#c7b4f3;overflow:hidden}
+.media-split i{display:block;height:100%;background:#8dbf9b}
+.swatch{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:#8dbf9b}.swatch.digital{background:#c7b4f3}

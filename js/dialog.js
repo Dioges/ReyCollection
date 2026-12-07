@@ -32,6 +32,14 @@ function renderPlatformSelect(value = '', gamePlatforms = []) {
   select.value = value;
 }
 
+// O campo "Finalizado em" aparece só com o status Finalizado. Com fill (a pessoa acabou de escolher o status),
+// um campo vazio recebe a data de hoje; jogos finalizados antes deste campo existir ficam sem data até alguém preencher.
+export function syncFinishedField(fill = false) {
+  const finished = $('#game-status').value === 'Finalizado';
+  $('#finished-field').classList.toggle('hidden', !finished);
+  if (finished && fill && !$('#game-finished').value) $('#game-finished').value = todayLocal();
+}
+
 // Esconde a pesquisa IGDB e mostra os campos do formulário.
 export function showManualFields() {
   $('#igdb-search-step').classList.add('hidden');
@@ -65,6 +73,8 @@ export function openDialog(game = null, wishlist = false, options = {}) {
   $('#game-rating').value = game?.rating ?? '';
   $('#game-price').value = game?.price ?? '';
   $('#game-date').value = game?.date || todayLocal();
+  $('#game-finished').value = game?.finishedAt || '';
+  syncFinishedField();
   $('#game-notes').value = game?.notes || '';
   $('#game-wishlist').checked = purchase ? false : game?.wishlist ?? wishlist;
   $('#game-digital').checked = game?.digital ?? false;
@@ -181,6 +191,8 @@ export function selectIgdbGame(index) {
   const platform = platformChoice(source.platforms || [], selectedFilterPlatform());
   renderPlatformSelect(platform.value, platform.options);
   $('#game-status').value = 'Quero jogar';
+  $('#game-finished').value = '';
+  syncFinishedField();
   $('#game-rating').value = '';
   $('#game-price').value = '';
   $('#game-date').value = todayLocal();
@@ -204,6 +216,7 @@ function readForm(old) {
     rating: rating === '' ? '' : Number(rating),
     price: Number($('#game-price').value) || 0,
     date: $('#game-date').value,
+    finishedAt: $('#game-status').value === 'Finalizado' ? $('#game-finished').value : '',
     notes: $('#game-notes').value.trim(),
     wishlist: $('#game-wishlist').checked,
     digital: $('#game-digital').checked,

@@ -69,6 +69,16 @@
             <article class="panel platform-panel"><div class="panel-heading"><div><p class="eyebrow">SUA PRATELEIRA</p><h2>Por plataforma</h2></div><span class="panel-icon" aria-hidden="true">▤</span></div><div id="platform-summary" class="platform-summary"></div></article>
             <article class="panel wishlist-panel"><div class="panel-heading"><div><p class="eyebrow">NO RADAR</p><h2>Lista de desejos</h2></div><button class="see-all small-see" data-go="wishlist">Ver lista <span aria-hidden="true">→</span></button></div><div id="wishlist-preview"></div></article>
           </section>
+
+          <section class="collection-section stats-section" id="stats-section">
+            <div class="section-heading"><div><p class="eyebrow">NA PONTA DO LÁPIS</p><h2>Seus números <span class="heading-dot" aria-hidden="true">.</span></h2></div></div>
+            <div class="bottom-grid stats-panels">
+              <article class="panel"><div class="panel-heading"><div><p class="eyebrow">GASTOS</p><h2>Por ano</h2></div><span class="panel-icon" aria-hidden="true">R$</span></div><div class="bar-list" id="spending-year"></div></article>
+              <article class="panel"><div class="panel-heading"><div><p class="eyebrow">GASTOS</p><h2>Por plataforma</h2></div><span class="panel-icon" aria-hidden="true">▤</span></div><div class="bar-list" id="spending-platform"></div></article>
+              <article class="panel"><div class="panel-heading"><div><p class="eyebrow">CONQUISTAS</p><h2>Finalizados por ano</h2></div><span class="panel-icon" aria-hidden="true">✓</span></div><div class="bar-list" id="finished-year"></div></article>
+              <article class="panel"><div class="panel-heading"><div><p class="eyebrow">RESUMO</p><h2>Notas, mídia e fila</h2></div><span class="panel-icon" aria-hidden="true">✳</span></div><div class="stats-summary" id="stats-summary"></div></article>
+            </div>
+          </section>
         </section>
 
         <section class="view-section hidden" id="view-colecao">
@@ -163,6 +173,7 @@
         <label class="field">Nota pessoal (0–10)<input id="game-rating" type="number" min="0" max="10" step="0.5" placeholder="—"></label>
         <label class="field">Valor pago (R$)<input id="game-price" type="number" min="0" step="0.01" placeholder="0,00"></label>
         <label class="field">Data de aquisição<input id="game-date" type="date"></label>
+        <label class="field hidden" id="finished-field">Finalizado em<input id="game-finished" type="date"></label>
         <label class="field full">Observações<textarea id="game-notes" rows="3" maxlength="500" placeholder="Edição, condição, onde comprou ou uma memória especial..."></textarea></label>
         <label class="check-field full"><input id="game-digital" type="checkbox"><span class="checkmark" aria-hidden="true"></span> Mídia digital (sem disco ou cartucho)</label>
         <label class="check-field full"><input id="game-wishlist" type="checkbox"><span class="checkmark" aria-hidden="true"></span> Adicionar à lista de desejos</label>

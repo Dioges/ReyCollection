@@ -17,6 +17,8 @@ export const isImageId = (value) => IMAGE_ID.test(String(value ?? ''));
 // t_cover_small (90×128) serve para miniaturas.
 export const coverUrl = (imageId, size = 't_cover_big_2x') => `https://images.igdb.com/igdb/image/upload/${size}/${imageId}.jpg`;
 
+const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''));
+
 // Valida e normaliza um jogo vindo do banco, do localStorage antigo ou de um backup importado.
 export function normalizeGame(raw, index = 0) {
   if (!raw || typeof raw !== 'object') return null;
@@ -38,7 +40,9 @@ export function normalizeGame(raw, index = 0) {
     status: STATUSES.includes(raw.status) ? raw.status : 'Quero jogar',
     rating: Number.isFinite(rating) && rating >= 0 && rating <= 10 ? rating : '',
     price: Number.isFinite(price) && price >= 0 ? price : 0,
-    date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date ?? '')) ? raw.date : '',
+    date: isDate(raw.date) ? raw.date : '',
+    // Data em que o jogo foi finalizado (só para o status Finalizado); jogos antigos não têm.
+    finishedAt: raw.status === 'Finalizado' && isDate(raw.finishedAt) ? raw.finishedAt : '',
     notes: text(raw.notes, 500),
     wishlist: raw.wishlist === true || raw.wishlist === 'true',
     // Cópia digital (sem mídia física). Jogos antigos, sem o campo, contam como físicos.
