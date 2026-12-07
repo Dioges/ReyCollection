@@ -113,6 +113,13 @@ test('canonicalPlatform usa o nome da lista de consoles e não confunde nomes pa
   assert.equal(canonicalPlatform('Sega Mega Drive/Genesis'), 'Mega Drive/Genesis');
   assert.equal(canonicalPlatform('Xbox Series X/S'), 'Xbox Series X|S');
   assert.equal(canonicalPlatform('Mac'), 'Mac');
+  // Nomes com o fabricante na frente, como os do GameEye.
+  assert.equal(canonicalPlatform('Sony PlayStation 5'), 'PlayStation 5');
+  assert.equal(canonicalPlatform('Sony PlayStation'), 'PlayStation');
+  assert.equal(canonicalPlatform('Microsoft Xbox 360'), 'Xbox 360');
+  assert.equal(canonicalPlatform('Sega Saturn'), 'Sega Saturn');
+  assert.equal(canonicalPlatform('Nintendo 64'), 'Nintendo 64');
+  assert.equal(canonicalPlatform('Sony Xperia'), 'Sony Xperia');
 });
 
 test('platformChoice: Switch 2 não vira Switch e jogo multiplataforma pede escolha', () => {

@@ -28,12 +28,21 @@ export const normalizeName = (value) => String(value).normalize('NFD').replace(/
 export function canonicalPlatform(name) {
   const text = String(name ?? '').trim();
   if (PC_PATTERN.test(text)) return 'PC';
-  const key = normalizeName(text);
+  // Outros apps põem o fabricante na frente ("Sony PlayStation 5", "Microsoft Xbox 360"): se o nome inteiro
+  // não for reconhecido, tenta sem ele.
+  return findSystem(text) || findSystem(text.replace(MANUFACTURER_PREFIX, '')) || text;
+}
+
+const MANUFACTURER_PREFIX = /^(sony|microsoft|nintendo|sega|nec|snk|atari|bandai|panasonic)\s+/i;
+
+function findSystem(name) {
+  const key = normalizeName(name);
+  if (!key) return '';
   for (const [, systems] of PLATFORM_GROUPS) {
     const aliases = systems.find((names) => names.some((alias) => normalizeName(alias) === key));
     if (aliases) return aliases[0];
   }
-  return text;
+  return '';
 }
 
 // Plataformas do formulário por grupo: consoles da geração mais nova para a mais antiga, depois PC e Outro.
