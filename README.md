@@ -39,6 +39,7 @@ O site é estático: não há etapa de build. Importe o repositório no [Vercel]
 - `vercel.json` define os cabeçalhos de segurança (CSP, `X-Frame-Options` etc.). A CSP libera só o projeto Supabase deste app; se trocar de projeto, atualize o endereço em `connect-src`.
 - A lista `builds` do `vercel.json` define o que é publicado: só `index.html`, `styles.css`, `favicon.svg`, `supabase-config.js` e `js/*.js`. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404. Com `builds`, o Vercel ignora o Framework Preset e os comandos de build do painel do projeto; sem ele, o projeto (configurado como servidor Node) procura um arquivo de servidor e o deploy falha.
 - Não execute `server.mjs` no Vercel; ele serve só para desenvolvimento local.
+- **Analytics:** o site carrega o Vercel Web Analytics, que conta visitas sem cookies. Para os dados aparecerem, ative em **Vercel → projeto → Analytics → Enable**. Até lá, o script responde 404 e nada é contado; o site funciona normalmente. No servidor local o script não é carregado.
 
 Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site (como o antigo GitHub Pages), exporte um backup no site antigo e importe-o no novo.
 
@@ -95,6 +96,7 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 | `platforms.js` | Consoles por geração, nome de cada plataforma no app, escolha da plataforma de um jogo da IGDB e tipo de aparelho. |
 | `icons.js` | Ícones SVG próprios por tipo de aparelho (console, portátil, híbrido, PC etc.). |
 | `dialog.js` | Formulário de inclusão e edição de jogos. |
+| `analytics.js` | Carrega o Vercel Web Analytics no site publicado (não no servidor local). |
 | `backup.js` | Exportação e importação do backup em JSON e do CSV do GameEye. |
 | `gameye.js` | Leitura do CSV do GameEye e conversão para os jogos da coleção. |
 

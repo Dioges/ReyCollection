@@ -1,4 +1,5 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
+import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
 import { authenticate, commit, databaseError, initializeDatabase, refreshFromRemote, signOut } from './db.js';
 import { closeDialog, openDialog, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
