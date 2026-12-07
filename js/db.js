@@ -95,6 +95,27 @@ export async function initializeDatabase() {
   ready = true;
   renderAccount();
   $('#save-status').textContent = '● Coleção sincronizada com o banco';
+  client.auth.onAuthStateChange(handleAuthChange);
+}
+
+// Sessão alterada fora desta aba: saída ou troca de conta em outra aba (o Supabase avisa todas as abas)
+// ou sessão expirada. A coleção na tela deixa de ser a da sessão, então a página recarrega e começa de novo.
+// Mudanças da própria conta (ex.: nome depois de vincular o Google) só atualizam o cartão da conta.
+// Não chama o Supabase aqui dentro: o cliente proíbe chamadas aguardadas no callback.
+function handleAuthChange(event, session) {
+  if (!ready) return; // signOut() desta aba já cuidou da saída
+  const sessionUser = session?.user;
+  if (event === 'SIGNED_OUT' || !sessionUser || sessionUser.id !== user.id) {
+    ready = false;
+    $('#save-status').textContent = 'Sessão alterada; recarregando…';
+    notify(event === 'SIGNED_OUT' ? 'Você saiu da conta em outra aba ou a sessão expirou. Recarregando…' : 'A conta foi trocada em outra aba. Recarregando…');
+    setTimeout(() => location.reload(), 1800);
+    return;
+  }
+  if (event === 'USER_UPDATED' || event === 'SIGNED_IN') {
+    user = sessionUser;
+    renderAccount();
+  }
 }
 
 // Marca (ou desmarca) a coleção anônima como levada para uma conta. A marca permite que
