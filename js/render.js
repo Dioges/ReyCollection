@@ -67,15 +67,12 @@ function card(g) {
   const bottom = g.wishlist
     ? `<button type="button" class="bought-button" data-action="bought" data-id="${id}"><span aria-hidden="true">✓</span> Comprei!</button>`
     : `<span class="status-badge status-${esc(slug(g.status))}">${esc(g.status)}</span><span class="card-rating">${rating}</span>`;
-  const actions = g.wishlist
-    ? `<button data-action="bought" data-id="${id}">Comprei!</button><button data-action="edit" data-id="${id}">Editar desejo</button>`
-      + `<button class="delete-action" data-action="delete" data-id="${id}">Excluir da lista</button>`
-    : `<button data-action="edit" data-id="${id}">Editar jogo</button><button class="delete-action" data-action="delete" data-id="${id}">Excluir jogo</button>`;
-  return `<article class="game-card" data-id="${id}">${coverMarkup(g)}`
-    + `<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
+  // O cartão inteiro abre a edição: um botão transparente cobre o cartão (o "Comprei!" fica por cima dele).
+  return `<article class="game-card" data-id="${id}">`
+    + `<button type="button" class="card-open" data-action="edit" data-id="${id}" aria-label="${g.wishlist ? 'Editar desejo' : 'Editar jogo'}: ${esc(g.title)}"></button>`
+    + `${coverMarkup(g)}<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
     + `<div class="game-meta">${esc(g.platform)}${g.digital ? ' · Digital' : ''}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
-    + `<div class="game-bottom">${bottom}</div></div>`
-    + `<details class="card-menu"><summary aria-label="Ações para ${esc(g.title)}">···</summary><div class="card-menu-items">${actions}</div></details></article>`;
+    + `<div class="game-bottom">${bottom}</div></div></article>`;
 }
 
 // Textos fixos do próprio app (não recebem dados do usuário).

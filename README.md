@@ -5,9 +5,9 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 ## Recursos
 
 - Painel com total de jogos, finalizados, em andamento, valor investido e distribuição por plataforma.
-- Cadastro e edição de título, plataforma, mídia (física ou digital), gênero, status, nota, preço, data e observações, com aviso ao cadastrar um jogo que parece repetido.
+- Cadastro e edição de título, plataforma, mídia (física ou digital), gênero, status, nota, preço, data e observações, com aviso ao cadastrar um jogo que parece repetido. Um clique no jogo abre a edição, onde também dá para excluí-lo.
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
-- Capas da IGDB: busca no formulário do jogo ou em lote para todos os jogos sem capa (botão **Buscar capas**). Os jogos aparecem como caixas, com a faixa da plataforma em cima.
+- Capas da IGDB: busca no formulário do jogo ou em lote para todos os jogos sem capa (**Buscar capas**, na janela do perfil). Os jogos aparecem como caixas, com a faixa da plataforma em cima.
 - Lista de desejos com o botão **Comprei!**, que registra a data e o valor da compra e leva o jogo para a coleção. Jogos que você já tem não voltam para a lista de desejos.
 - Filtros da coleção, modo escuro e layout adaptável a celular.
 - Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.
@@ -47,7 +47,7 @@ Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados anti
 
 ## Importar do GameEye
 
-No GameEye, exporte a coleção em CSV (arquivo `ge_collection_….csv`). Na Rey Collection, use **Importar coleção** e escolha o arquivo. O app reconhece o formato pelo cabeçalho.
+No GameEye, exporte a coleção em CSV (arquivo `ge_collection_….csv`). Na Rey Collection, abra o perfil (canto inferior da barra lateral), use **Importar coleção** e escolha o arquivo. O app reconhece o formato pelo cabeçalho.
 
 - Entram só os jogos. Consoles, controles e acessórios são ignorados, e a mensagem final diz quantos.
 - Os jogos da lista "Wishlist" vão para a lista de desejos, e os marcados como "Digital" ficam com a opção de mídia digital.

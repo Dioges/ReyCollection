@@ -42,7 +42,6 @@ function deleteGame(game) {
 }
 
 function handleGameAction(button) {
-  button.closest('.card-menu')?.removeAttribute('open');
   const game = state.games.find((g) => g.id === button.dataset.id);
   if (!game) return;
   if (button.dataset.action === 'edit') openDialog(game);
@@ -57,17 +56,8 @@ function setActivePlatform(platform) {
   renderPlatforms();
 }
 
-// Fecha os menus "···" dos cards, exceto o que contém o clique (se houver).
-function closeCardMenus(event) {
-  const current = closest(event, '.card-menu');
-  $$('.card-menu[open]').forEach((menu) => {
-    if (menu !== current) menu.open = false;
-  });
-}
-
 // Um único listener trata os cliques de toda a página (inclusive em elementos recriados pelo render).
 function handleClick(event) {
-  closeCardMenus(event);
   let target;
   if ((target = closest(event, '[data-igdb-select]'))) return selectIgdbGame(Number(target.dataset.igdbSelect));
   if (closest(event, '#manual-entry-button')) return showManualFields();
@@ -90,7 +80,21 @@ function handleClick(event) {
   if (closest(event, '#cover-search')) return searchCover();
   if (closest(event, '#cover-remove')) return removeCover();
   if ((target = closest(event, '[data-cover-pending]'))) return choosePendingCover(target.dataset.coverPending);
-  if (closest(event, '#covers-btn')) return openCoversDialog();
+  // Ferramentas da coleção, na janela do perfil.
+  if ((target = closest(event, '[data-tool]'))) {
+    $('#account-dialog').close();
+    if (target.dataset.tool === 'export') exportBackup();
+    if (target.dataset.tool === 'import') $('#import-file').click();
+    if (target.dataset.tool === 'covers') openCoversDialog();
+    return;
+  }
+  // Excluir, no formulário de edição.
+  if (closest(event, '#delete-game')) {
+    const game = state.games.find((g) => g.id === $('#game-id').value);
+    closeDialog();
+    if (game) deleteGame(game);
+    return;
+  }
   if (closest(event, '#covers-start')) return startCovers();
   if (closest(event, '#covers-stop')) return stopCovers();
   if (closest(event, '#covers-close')) return $('#covers-dialog').close();
@@ -99,8 +103,6 @@ function handleClick(event) {
   if (closest(event, '#add-game-top')) openDialog();
   if (closest(event, '#add-wishlist')) openDialog(null, true);
   if (closest(event, '#close-dialog') || closest(event, '#cancel-dialog')) closeDialog();
-  if (closest(event, '#export-btn')) exportBackup();
-  if (closest(event, '#import-btn')) $('#import-file').click();
   if (closest(event, '#clear-platform')) setActivePlatform('');
   if (closest(event, '#view-toggle')) {
     state.listView = !state.listView;
@@ -120,10 +122,7 @@ function handleKeydown(event) {
     showView('colecao');
     $('#search-input').focus();
   }
-  if (event.key === 'Escape') {
-    setSidebarOpen(false);
-    closeCardMenus(event);
-  }
+  if (event.key === 'Escape') setSidebarOpen(false);
 }
 
 function bindEvents() {

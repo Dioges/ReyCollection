@@ -1,13 +1,11 @@
 // Lista de desejos: "Comprei!" e as opções do menu de cada jogo.
-import { cardAction, expect, openApp, remoteGame, submitForm, test } from './helpers.mjs';
+import { openCard, expect, openApp, remoteGame, submitForm, test } from './helpers.mjs';
 
-const menu = (page, grid, id) => page.locator(`${grid} .game-card[data-id="${id}"] .card-menu-items button`).allTextContents();
 const wishlistOption = (page) => page.locator('#game-wishlist + .checkmark');
 
 test('jogo possuído não oferece voltar para a lista de desejos', async ({ page }) => {
   await openApp(page);
-  expect((await menu(page, '#collection-grid', 'bb')).join('|')).not.toMatch(/desejo/i);
-  await cardAction(page, 'edit', 'bb');
+  await openCard(page, 'bb');
   await expect(wishlistOption(page)).toBeHidden();
   await page.click('#cancel-dialog');
   // Num jogo novo, a opção continua.
@@ -19,7 +17,12 @@ test('jogo possuído não oferece voltar para a lista de desejos', async ({ page
 test('Comprei! registra a compra e move o jogo para a coleção', async ({ page }) => {
   await openApp(page, 'wishlist');
   const card = page.locator('#wishlist-grid .game-card[data-id="eeeee"]');
-  expect((await menu(page, '#wishlist-grid', 'eeeee')).join('|')).toMatch(/Comprei!/);
+  // Clicar no cartão edita o desejo; o botão Comprei! não abre a edição.
+  await openCard(page, 'eeeee', '#wishlist-grid');
+  await expect(page.locator('#dialog-title')).toHaveText('Editar jogo.');
+  await expect(page.locator('#delete-game')).toHaveText('Excluir da lista');
+  await expect(wishlistOption(page)).toBeVisible();
+  await page.click('#cancel-dialog');
   // Cancelar não muda nada.
   await card.locator('.bought-button').click();
   await expect(page.locator('#dialog-title')).toHaveText('Registrar compra.');

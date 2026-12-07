@@ -32,9 +32,6 @@
 
       <div class="sidebar-bottom">
         <div class="tip-card"><span class="tip-star" aria-hidden="true">✳</span><strong>Uma coleção com história.</strong><p>Guarde cada jogo, cada memória e cada conquista em um só lugar.</p><span class="tip-decoration" aria-hidden="true">✳</span></div>
-        <button class="nav-link export-link" id="export-btn"><span class="nav-icon" aria-hidden="true">⇩</span> Exportar coleção</button>
-        <button class="nav-link import-link" id="import-btn"><span class="nav-icon" aria-hidden="true">⇧</span> Importar coleção</button>
-        <button class="nav-link import-link" id="covers-btn"><span class="nav-icon" aria-hidden="true">▣</span> Buscar capas</button>
         <input type="file" id="import-file" accept="application/json,.json,text/csv,.csv" hidden>
         <button class="profile account-button" id="account-button" type="button" aria-haspopup="dialog"><span class="avatar" id="account-avatar" aria-hidden="true">R</span><span class="account-copy"><strong id="account-name">Salvar coleção</strong><small id="account-status">Vincule Google ou Apple</small></span><span class="profile-dots" aria-hidden="true">↗</span></button>
       </div>
@@ -96,6 +93,11 @@
     <div class="account-provider-group" id="link-group"><strong>Vincular esta coleção</strong><button type="button" class="provider-button" data-auth-action="link" data-provider="google"><span class="provider-mark google-mark" aria-hidden="true">G</span> Continuar com Google</button><button type="button" class="provider-button" data-auth-action="link" data-provider="apple"><span class="provider-mark apple-mark" aria-hidden="true">A</span> Continuar com Apple</button></div>
     <div class="account-provider-group existing-account" id="signin-group"><strong>Já tem uma conta?</strong><button type="button" class="provider-button" data-auth-action="signin" data-provider="google"><span class="provider-mark google-mark" aria-hidden="true">G</span> Entrar com Google</button><button type="button" class="provider-button" data-auth-action="signin" data-provider="apple"><span class="provider-mark apple-mark" aria-hidden="true">A</span> Entrar com Apple</button></div>
     <p class="account-auth-status" id="account-auth-status" aria-live="polite"></p>
+    <div class="account-provider-group collection-tools"><strong>Sua coleção</strong>
+      <button type="button" class="provider-button" data-tool="export"><span class="provider-mark" aria-hidden="true">⇩</span> Exportar coleção</button>
+      <button type="button" class="provider-button" data-tool="import"><span class="provider-mark" aria-hidden="true">⇧</span> Importar coleção</button>
+      <button type="button" class="provider-button" data-tool="covers"><span class="provider-mark" aria-hidden="true">▣</span> Buscar capas</button>
+    </div>
   </dialog>
 
   <dialog class="account-dialog covers-dialog" id="covers-dialog" aria-labelledby="covers-dialog-title">
@@ -157,7 +159,7 @@
         <label class="check-field full"><input id="game-wishlist" type="checkbox"><span class="checkmark" aria-hidden="true"></span> Adicionar à lista de desejos</label>
       </div>
       <p class="duplicate-warning hidden" id="duplicate-warning" role="alert"></p>
-      <div class="dialog-actions hidden" id="manual-dialog-actions"><button type="button" class="cancel-button" id="cancel-dialog">Cancelar</button><button type="submit" class="add-button"><span aria-hidden="true">＋</span> <span id="submit-label">Adicionar à coleção</span></button></div>
+      <div class="dialog-actions hidden" id="manual-dialog-actions"><button type="button" class="delete-button hidden" id="delete-game">Excluir jogo</button><button type="button" class="cancel-button" id="cancel-dialog">Cancelar</button><button type="submit" class="add-button"><span aria-hidden="true">＋</span> <span id="submit-label">Adicionar à coleção</span></button></div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

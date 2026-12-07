@@ -1,5 +1,5 @@
 // Capas da IGDB: escolha no formulário e busca em lote (respeitando o limite de pesquisas por minuto).
-import { cardAction, expect, game, openApp, remoteGame, remoteGames, submitForm, test } from './helpers.mjs';
+import { openCard, useTool, expect, game, openApp, remoteGame, remoteGames, submitForm, test } from './helpers.mjs';
 
 // Respostas simuladas da função igdb; window.SEARCHES guarda as pesquisas feitas (texto, plataforma, hora).
 function mockIgdb(mode) {
@@ -31,7 +31,7 @@ test.describe('no formulário', () => {
   });
 
   test('busca pela plataforma do jogo, escolhe uma capa e remove', async ({ page }) => {
-    await cardAction(page, 'edit', 'bb');
+    await openCard(page, 'bb');
     await page.click('#cover-search');
     // Só os resultados com capa viram opções.
     await expect(page.locator('.cover-option')).toHaveCount(2);
@@ -43,7 +43,7 @@ test.describe('no formulário', () => {
     expect(await remoteGame(page, 'bb')).toMatchObject({ coverImage: 'capaB', igdbId: 12 });
     await expect(page.locator('#collection-grid .game-card[data-id="bb"] .cover-face img')).toHaveAttribute('src', /capaB\.jpg$/);
 
-    await cardAction(page, 'edit', 'bb');
+    await openCard(page, 'bb');
     await page.click('#cover-remove');
     await submitForm(page);
     await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
@@ -61,7 +61,7 @@ test.describe('em lote', () => {
       game('red', 'Pokémon Red', 'Game Boy'),
       game('zelda', 'Zelda', 'Nintendo Switch', { coverImage: 'jatem', igdbId: 5 }),
     ] });
-    await page.click('#covers-btn');
+    await useTool(page, 'covers');
     await expect(page.locator('#covers-copy')).toContainText('4 jogos estão sem capa');
     await page.click('#covers-start');
     await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
@@ -89,7 +89,7 @@ test.describe('em lote', () => {
     test('espera o limite passar e para na hora quando pedido', async ({ page }) => {
       await page.addInitScript(mockIgdb, 'limite');
       await openApp(page);
-      await page.click('#covers-btn');
+      await useTool(page, 'covers');
       await page.click('#covers-start');
       await expect(page.locator('#covers-count')).toHaveText('Limite de pesquisas por minuto atingido; continuando em 1 minuto…');
       await page.click('#covers-stop');

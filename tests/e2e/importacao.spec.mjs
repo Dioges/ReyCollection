@@ -1,6 +1,6 @@
 // Importação de backup JSON e do CSV do GameEye (fixtures/gameeye.csv, com dados inventados).
 import { fileURLToPath } from 'node:url';
-import { expect, game, openApp, remoteGames, test } from './helpers.mjs';
+import { expect, game, openApp, remoteGames, test, useTool } from './helpers.mjs';
 
 const GAMEEYE_CSV = fileURLToPath(new URL('./fixtures/gameeye.csv', import.meta.url));
 const jsonFile = (games) => ({
@@ -12,7 +12,10 @@ const summary = async (page) => (await remoteGames(page)).map((g) => `${g.id}:${
 async function chooseFile(page, file) {
   // Zera o campo, para o mesmo arquivo poder ser escolhido de novo.
   await page.evaluate(() => { document.querySelector('#import-file').value = ''; });
-  await page.setInputFiles('#import-file', file);
+  // O botão Importar do perfil abre o seletor de arquivos.
+  const chooser = page.waitForEvent('filechooser');
+  await useTool(page, 'import');
+  await (await chooser).setFiles(file);
   await expect(page.locator('#import-dialog')).toHaveAttribute('open');
 }
 
@@ -68,4 +71,15 @@ test('CSV do GameEye: pula o que já foi cadastrado, ignora consoles e não dupl
   await page.click('#import-dialog [value="replace"]');
   await expect(page.locator('#toast')).toHaveText('5 jogos importados do GameEye. 1 console ou acessório ignorado.');
   expect(await remoteGames(page)).toHaveLength(5);
+});
+
+test('exportar pelo perfil baixa o backup com toda a coleção', async ({ page }) => {
+  await openApp(page);
+  const download = page.waitForEvent('download');
+  await useTool(page, 'export');
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/\.json$/);
+  const backup = JSON.parse(await (await file.createReadStream()).toArray().then((parts) => Buffer.concat(parts).toString('utf8')));
+  expect(backup.games.map((g) => g.id).sort()).toEqual((await remoteGames(page)).map((g) => g.id).sort());
+  await expect(page.locator('#account-dialog')).not.toHaveAttribute('open');
 });

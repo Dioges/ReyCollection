@@ -1,5 +1,5 @@
 // Cadastro, edição e exclusão de jogos.
-import { backToTab, cardAction, expect, openApp, openManualForm, remoteGame, remoteGames, submitForm, test, titles } from './helpers.mjs';
+import { backToTab, openCard, expect, openApp, openManualForm, remoteGame, remoteGames, submitForm, test, titles } from './helpers.mjs';
 
 test.beforeEach(({ page }) => openApp(page));
 
@@ -49,21 +49,39 @@ test('cópia digital não é repetida da física, mas duas digitais são', async
   await expect(page.locator('#duplicate-warning')).toBeVisible();
   await page.click('#cancel-dialog');
   // Editar abre com a caixa marcada.
-  await cardAction(page, 'edit', digital.id);
+  await openCard(page, digital.id);
   await expect(page.locator('#game-digital')).toBeChecked();
 });
 
 test('editar sem trocar título e plataforma salva direto', async ({ page }) => {
-  await cardAction(page, 'edit', 'ffffff');
+  await openCard(page, 'ffffff');
   await page.fill('#game-notes', 'editado');
   await submitForm(page);
   await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
   expect((await remoteGame(page, 'ffffff')).notes).toBe('editado');
 });
 
-test('excluir na hora e desfazer devolve o jogo à mesma posição', async ({ page }) => {
+test('clicar no cartão abre a edição', async ({ page }) => {
+  await openCard(page, 'bb');
+  await expect(page.locator('#dialog-title')).toHaveText('Editar jogo.');
+  await expect(page.locator('#game-title')).toHaveValue('Elden Ring');
+  await expect(page.locator('#delete-game')).toHaveText('Excluir jogo');
+  await page.click('#cancel-dialog');
+  // Pelo teclado: Tab chega ao cartão e Enter abre.
+  await page.focus('#collection-grid .game-card[data-id="ccc"] .card-open');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#game-title')).toHaveValue('Super Metroid');
+  await page.click('#cancel-dialog');
+  // Um jogo novo não tem o botão Excluir.
+  await openManualForm(page);
+  await expect(page.locator('#delete-game')).toBeHidden();
+});
+
+test('excluir pela edição e desfazer devolve o jogo à mesma posição', async ({ page }) => {
   const before = (await remoteGames(page)).map((g) => g.id);
-  await cardAction(page, 'delete', 'bb');
+  await openCard(page, 'bb');
+  await page.click('#delete-game');
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
   await expect(page.locator('#toast')).toContainText('“Elden Ring” excluído.');
   expect(await titles(page)).not.toContain('Elden Ring');
   expect((await remoteGames(page)).map((g) => g.id)).not.toContain('bb');

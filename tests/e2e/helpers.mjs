@@ -55,9 +55,14 @@ export const backToTab = (page) => page.evaluate(() => {
   document.dispatchEvent(new Event('visibilitychange'));
 });
 
-// Clica numa ação do menu "···" de um cartão (os itens do menu fechado não são visíveis).
-export const cardAction = (page, action, id, grid = '#collection-grid') =>
-  page.evaluate(([g, a, i]) => document.querySelector(`${g} [data-action="${a}"][data-id="${i}"]`).click(), [grid, action, id]);
+// Clica no cartão de um jogo (abre a edição).
+export const openCard = (page, id, grid = '#collection-grid') => page.click(`${grid} .game-card[data-id="${id}"]`);
+
+// Abre o perfil e usa uma das ferramentas da coleção (export, import ou covers).
+export async function useTool(page, tool) {
+  await page.click('#account-button');
+  await page.click(`#account-dialog [data-tool="${tool}"]`);
+}
 
 export async function openManualForm(page) {
   await page.click('#add-game-top');

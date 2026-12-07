@@ -77,6 +77,8 @@ export function openDialog(game = null, wishlist = false, options = {}) {
 
   $('#dialog-title').innerHTML = heading(purchase ? 'Registrar compra' : editing ? 'Editar jogo' : 'Adicionar jogo');
   $('#dialog-eyebrow').textContent = purchase ? 'SAIU DA LISTA DE DESEJOS' : editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
+  $('#delete-game').classList.toggle('hidden', !editing || purchase);
+  $('#delete-game').textContent = game?.wishlist ? 'Excluir da lista' : 'Excluir jogo';
   $('#submit-label').textContent = purchase ? 'Mover para a coleção' : editing ? 'Salvar alterações' : 'Adicionar à coleção';
   hideDuplicateWarning();
   renderCover();
