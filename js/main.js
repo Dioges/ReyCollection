@@ -31,6 +31,7 @@ function deleteGame(game) {
 }
 
 function handleGameAction(button) {
+  button.closest('.card-menu')?.removeAttribute('open');
   const game = state.games.find((g) => g.id === button.dataset.id);
   if (!game) return;
   if (button.dataset.action === 'edit') openDialog(game);
@@ -38,8 +39,23 @@ function handleGameAction(button) {
   if (button.dataset.action === 'delete') deleteGame(game);
 }
 
+function setActivePlatform(platform) {
+  state.activePlatform = platform;
+  renderCollection();
+  renderPlatforms();
+}
+
+// Fecha os menus "···" dos cards, exceto o que contém o clique (se houver).
+function closeCardMenus(event) {
+  const current = closest(event, '.card-menu');
+  $$('.card-menu[open]').forEach((menu) => {
+    if (menu !== current) menu.open = false;
+  });
+}
+
 // Um único listener trata os cliques de toda a página (inclusive em elementos recriados pelo render).
 function handleClick(event) {
+  closeCardMenus(event);
   let target;
   if ((target = closest(event, '[data-igdb-select]'))) return selectIgdbGame(Number(target.dataset.igdbSelect));
   if (closest(event, '#manual-entry-button')) return showManualFields();
@@ -51,16 +67,12 @@ function handleClick(event) {
   }
   if ((target = closest(event, '[data-go]'))) return showView(target.dataset.go);
   if ((target = closest(event, '[data-platform]'))) {
-    state.activePlatform = state.activePlatform === target.dataset.platform ? '' : target.dataset.platform;
     showView('colecao');
-    renderCollection();
+    setActivePlatform(state.activePlatform === target.dataset.platform ? '' : target.dataset.platform);
+    setSidebarOpen(false);
     return;
   }
-  if ((target = closest(event, '[data-chip]'))) {
-    state.activePlatform = target.dataset.chip;
-    renderCollection();
-    return;
-  }
+  if ((target = closest(event, '[data-chip]'))) return setActivePlatform(target.dataset.chip);
   if ((target = closest(event, '[data-action]'))) return handleGameAction(target);
 
   if (closest(event, '#empty-add')) openDialog(null, state.activeView === 'wishlist');
@@ -69,11 +81,7 @@ function handleClick(event) {
   if (closest(event, '#close-dialog') || closest(event, '#cancel-dialog')) closeDialog();
   if (closest(event, '#export-btn')) exportBackup();
   if (closest(event, '#import-btn')) $('#import-file').click();
-  if (closest(event, '#clear-platform')) {
-    state.activePlatform = '';
-    renderCollection();
-    renderPlatforms();
-  }
+  if (closest(event, '#clear-platform')) setActivePlatform('');
   if (closest(event, '#view-toggle')) {
     state.listView = !state.listView;
     renderCollection();
@@ -92,7 +100,10 @@ function handleKeydown(event) {
     showView('colecao');
     $('#search-input').focus();
   }
-  if (event.key === 'Escape') setSidebarOpen(false);
+  if (event.key === 'Escape') {
+    setSidebarOpen(false);
+    closeCardMenus(event);
+  }
 }
 
 function bindEvents() {
@@ -120,7 +131,8 @@ function bindEvents() {
     event.target.value = '';
   });
   $('#search-input').addEventListener('input', renderCollection);
-  ['#collection-platform-filter', '#collection-genre-filter', '#status-filter', '#sort-select']
+  $('#collection-platform-filter').addEventListener('change', (event) => setActivePlatform(event.target.value));
+  ['#collection-genre-filter', '#status-filter', '#sort-select']
     .forEach((selector) => $(selector).addEventListener('change', renderCollection));
 
   // Voltar/avançar do navegador troca de tela (showView grava a tela atual no #hash da URL).
@@ -131,7 +143,10 @@ function bindEvents() {
 }
 
 async function start() {
-  if (localStorage.getItem('rey-theme') === 'dark') document.body.classList.add('dark');
+  // Sem escolha salva, segue o tema do sistema.
+  const savedTheme = localStorage.getItem('rey-theme');
+  if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.body.classList.add('dark');
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $('#search-shortcut').textContent = '⌘ K';
   bindEvents();
   const initial = location.hash.replace('#', '');
   const initialView = VIEWS.includes(initial) ? initial : 'inicio';

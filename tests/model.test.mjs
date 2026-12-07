@@ -1,0 +1,93 @@
+// Testes das regras de dados e de formatação. Rode com: npm test
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
+import { normalizedPlatform } from '../js/igdb.js';
+import { applyLocalChanges, captureGames, mergeByNewest, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
+
+const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
+
+test('normalizeGame descarta itens sem título e corrige campos inválidos', () => {
+  assert.equal(normalizeGame(null), null);
+  assert.equal(normalizeGame({ id: 'a', title: '   ' }), null);
+  const g = normalizeGame({ id: 'a', title: ' Zelda ', status: 'x', rating: 11, price: -5, date: '2024-13', coverImage: '../x', igdbId: '7' });
+  assert.equal(g.title, 'Zelda');
+  assert.equal(g.status, 'Quero jogar');
+  assert.equal(g.rating, '');
+  assert.equal(g.price, 0);
+  assert.equal(g.date, '');
+  assert.equal(g.coverImage, null);
+  assert.equal(g.igdbId, 7);
+  assert.equal(normalizeGame({ title: 'X', rating: 0 }).rating, 0);
+});
+
+test('normalizeGames remove ids repetidos mantendo o primeiro', () => {
+  const list = normalizeGames([game('a', { title: 'Primeiro' }), game('a', { title: 'Segundo' }), game('b')]);
+  assert.deepEqual(list.map((g) => g.title), ['Primeiro', 'Jogo b']);
+  assert.deepEqual(normalizeGames('não é lista'), []);
+});
+
+test('mergeByNewest fica com a versão mais recente e, no empate, com a preferida', () => {
+  const merged = mergeByNewest(
+    [game('a', { updatedAt: 5, title: 'local novo' }), game('b', { updatedAt: 1, title: 'local' }), game('c')],
+    [game('a', { updatedAt: 2, title: 'conta' }), game('b', { updatedAt: 1, title: 'conta' })],
+  );
+  const byId = Object.fromEntries(merged.map((g) => [g.id, g.title]));
+  assert.deepEqual(byId, { a: 'local novo', b: 'conta', c: 'Jogo c' });
+});
+
+test('applyLocalChanges reaplica edições, inclusões e exclusões sobre o banco', () => {
+  const remote = [game('a', { title: 'remoto' }), game('b'), game('x', { title: 'de outro dispositivo' })];
+  const local = [game('a', { title: 'editado' }), game('n', { title: 'novo' })];
+  const result = applyLocalChanges(remote, local, new Set(['a', 'n']), new Set(['b']));
+  assert.deepEqual(result.map((g) => g.title), ['novo', 'editado', 'de outro dispositivo']);
+});
+
+// Simula commit(): retrata os jogos antes e depois da operação e desfaz.
+function undo(before, after, ids) {
+  return revertOperation(after, captureGames(before, ids), captureGames(after, ids));
+}
+
+test('revertOperation desfaz edição, inclusão e exclusão', () => {
+  const [a, b, c] = [game('a'), game('b'), game('c')];
+  const edited = { ...b, title: 'editado' };
+  assert.deepEqual(undo([a, b, c], [a, edited, c], ['b']).games, [a, b, c]);
+  assert.deepEqual(undo([a, b], [game('n'), a, b], ['n']).games, [a, b]);
+  const result = undo([a, b, c], [a, c], ['b']);
+  assert.deepEqual(result.games, [a, b, c]);
+  assert.deepEqual(result.reverted, ['b']);
+});
+
+test('revertOperation preserva um jogo alterado de novo depois da operação', () => {
+  const a = game('a');
+  const editedA = { ...a, title: 'primeira edição' };
+  const editedAgain = { ...a, title: 'segunda edição' };
+  const result = revertOperation([editedAgain], captureGames([a], ['a']), captureGames([editedA], ['a']));
+  assert.deepEqual(result.games, [editedAgain]);
+  assert.deepEqual(result.reverted, []);
+});
+
+test('normalizedPlatform não confunde plataformas de nome parecido', () => {
+  assert.equal(normalizedPlatform(['PC (Microsoft Windows)']), 'PC');
+  assert.equal(normalizedPlatform(['PC Engine']), 'PC Engine');
+  assert.equal(normalizedPlatform(['TurboGrafx-16/PC Engine']), 'TurboGrafx-16/PC Engine');
+  assert.equal(normalizedPlatform(['Nintendo Switch 2']), 'Nintendo Switch 2');
+  assert.equal(normalizedPlatform(['Nintendo Switch']), 'Nintendo Switch');
+  assert.equal(normalizedPlatform(['PlayStation 5']), 'PlayStation 5');
+  assert.equal(normalizedPlatform(['Xbox Series X|S']), 'Xbox Series X|S');
+  assert.equal(normalizedPlatform([]), 'Outro');
+});
+
+test('normalizedPlatform prefere a plataforma do filtro quando o jogo a tem', () => {
+  const platforms = ['PC (Microsoft Windows)', 'PlayStation 2', 'Xbox'];
+  assert.equal(normalizedPlatform(platforms), 'PC');
+  assert.equal(normalizedPlatform(platforms, 'PlayStation 2'), 'PlayStation 2');
+  assert.equal(normalizedPlatform(platforms, 'Dreamcast'), 'PC');
+});
+
+test('funções de formatação', () => {
+  assert.equal(todayLocal(new Date(2024, 0, 5, 23, 30)), '2024-01-05');
+  assert.equal(slug('Quero jogar'), 'Quero-jogar');
+  assert.equal(shortTitle('The Legend of Zelda: Tears'), 'The Legend of');
+  assert.equal(joinWithinLimit(['Ação', 'Aventura', 'RPG'], 14), 'Ação, Aventura');
+});

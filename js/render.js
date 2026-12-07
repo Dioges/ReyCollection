@@ -120,19 +120,23 @@ const splitGenres = (genre) => (genre || '').split(',').map((name) => name.trim(
 const lower = (text) => text.toLocaleLowerCase('pt-BR');
 const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
+const ownedPlatforms = () => [...new Set(owned().map((g) => g.platform).filter(Boolean))].sort(byName);
+
 // Recria as opções dos filtros de plataforma e gênero, mantendo a seleção atual quando ela ainda existe.
+// O filtro de plataforma é um só (state.activePlatform), compartilhado pelo select, pelos chips e pela barra lateral.
 function updateCollectionFilterOptions() {
   const list = owned();
   const platformSelect = $('#collection-platform-filter');
   const genreSelect = $('#collection-genre-filter');
-  const platformValue = platformSelect.value;
   const genreValue = genreSelect.value;
-  const platforms = [...new Set(list.map((g) => g.platform).filter(Boolean))].sort(byName);
+  const platforms = ownedPlatforms();
   const genres = [...new Map(list.flatMap((g) => splitGenres(g.genre)).map((name) => [lower(name), name])).values()].sort(byName);
   const options = (names) => names.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
   platformSelect.innerHTML = `<option value="">Todas as plataformas</option>${options(platforms)}`;
   genreSelect.innerHTML = `<option value="">Todos os gêneros</option>${options(genres)}`;
-  if (platforms.includes(platformValue)) platformSelect.value = platformValue;
+  // A plataforma filtrada deixou de existir (ex.: o último jogo dela foi excluído): o filtro é limpo.
+  if (!platforms.includes(state.activePlatform)) state.activePlatform = '';
+  platformSelect.value = state.activePlatform;
   if (genres.includes(genreValue)) genreSelect.value = genreValue;
 }
 
@@ -146,11 +150,9 @@ const SORTERS = {
 function getFiltered() {
   const query = lower($('#search-input').value.trim());
   const status = $('#status-filter').value;
-  const platformFilter = $('#collection-platform-filter').value;
   const genreFilter = lower($('#collection-genre-filter').value);
   let result = owned();
   if (state.activePlatform) result = result.filter((g) => g.platform === state.activePlatform);
-  if (platformFilter) result = result.filter((g) => g.platform === platformFilter);
   if (genreFilter) result = result.filter((g) => splitGenres(g.genre).some((name) => lower(name) === genreFilter));
   if (status) result = result.filter((g) => g.status === status);
   if (query) result = result.filter((g) => lower(`${g.title} ${g.platform} ${g.genre} ${g.notes || ''}`).includes(query));
@@ -163,7 +165,7 @@ export function renderCollection() {
   const ownedCount = owned().length;
   $('#collection-count').textContent = visible.length;
   $('#collection-count-label').textContent = visible.length === 1 ? 'jogo exibido' : 'jogos exibidos';
-  const chips = [['Todos', ''], ...[...new Set(owned().map((g) => g.platform))].sort().map((p) => [p, p])];
+  const chips = [['Todos', ''], ...ownedPlatforms().map((p) => [p, p])];
   $('#filter-chips').innerHTML = chips
     .map(([label, platform]) => `<button class="filter-chip ${state.activePlatform === platform ? 'active' : ''}" data-chip="${esc(platform)}">${esc(label)}</button>`)
     .join('');

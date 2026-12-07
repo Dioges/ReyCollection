@@ -12,7 +12,8 @@ export function exportBackup() {
   link.href = url;
   link.download = `rey-collection-${todayLocal()}.json`;
   link.click();
-  URL.revokeObjectURL(url);
+  // Liberar a URL logo após o clique pode cancelar o download em alguns navegadores (Safari, Firefox).
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   notify('Backup exportado com sucesso.');
 }
 

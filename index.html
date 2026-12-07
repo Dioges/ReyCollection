@@ -55,7 +55,7 @@
           <div class="stats-grid">
             <article class="stat-card stat-total"><div class="stat-top"><span>Total de jogos</span><span class="stat-icon">▦</span></div><div class="stat-value" id="stat-total">0</div><div class="stat-foot"><span class="stat-note">na sua coleção</span><span class="stat-accent">✳</span></div></article>
             <article class="stat-card"><div class="stat-top"><span>Jogos finalizados</span><span class="stat-icon green">✓</span></div><div class="stat-value" id="stat-finished">0</div><div class="stat-foot"><span class="stat-note">histórias concluídas</span><div class="mini-progress"><span id="finished-progress"></span></div></div></article>
-            <article class="stat-card"><div class="stat-top"><span>Para jogar</span><span class="stat-icon orange">◷</span></div><div class="stat-value" id="stat-playing">0</div><div class="stat-foot"><span class="stat-note">aventuras esperando</span><span class="foot-arrow">↗</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Em andamento</span><span class="stat-icon orange">◷</span></div><div class="stat-value" id="stat-playing">0</div><div class="stat-foot"><span class="stat-note">jogando agora</span><span class="foot-arrow">↗</span></div></article>
             <article class="stat-card"><div class="stat-top"><span>Valor investido</span><span class="stat-icon purple">R$</span></div><div class="stat-value stat-currency" id="stat-value">R$ 0</div><div class="stat-foot"><span class="stat-note">em jogos físicos e digitais</span><span class="foot-arrow">↗</span></div></article>
           </div>
 
@@ -72,7 +72,7 @@
 
         <section class="view-section hidden" id="view-colecao">
           <div class="collection-title"><div><p class="eyebrow">SEU ACERVO PESSOAL</p><h1>Minha coleção<span class="heading-dot">.</span></h1><p class="welcome-sub">Todos os seus jogos, organizados em um só lugar.</p></div><div class="collection-total"><strong id="collection-count">0</strong><span id="collection-count-label">jogos exibidos</span></div></div>
-          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Buscar por título, gênero ou plataforma..." autocomplete="off"><kbd>⌘ K</kbd></label><div class="toolbar-controls"><select id="collection-platform-filter" aria-label="Filtrar jogos da coleção por plataforma"><option value="">Todas as plataformas</option></select><select id="collection-genre-filter" aria-label="Filtrar jogos da coleção por gênero"><option value="">Todos os gêneros</option></select><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="Quero jogar">Quero jogar</option><option value="Jogando">Jogando</option><option value="Finalizado">Finalizado</option><option value="Pausado">Pausado</option></select><select id="sort-select" aria-label="Ordenar jogos"><option value="recent">Mais recentes</option><option value="title">Título A–Z</option><option value="rating">Melhor avaliados</option><option value="value">Maior valor</option></select><button class="view-toggle" id="view-toggle" title="Alternar visualização" aria-label="Alternar visualização">☷</button></div></div>
+          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Buscar por título, gênero ou plataforma..." autocomplete="off"><kbd id="search-shortcut">Ctrl K</kbd></label><div class="toolbar-controls"><select id="collection-platform-filter" aria-label="Filtrar jogos da coleção por plataforma"><option value="">Todas as plataformas</option></select><select id="collection-genre-filter" aria-label="Filtrar jogos da coleção por gênero"><option value="">Todos os gêneros</option></select><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="Quero jogar">Quero jogar</option><option value="Jogando">Jogando</option><option value="Finalizado">Finalizado</option><option value="Pausado">Pausado</option></select><select id="sort-select" aria-label="Ordenar jogos"><option value="recent">Mais recentes</option><option value="title">Título A–Z</option><option value="rating">Melhor avaliados</option><option value="value">Maior valor</option></select><button class="view-toggle" id="view-toggle" title="Alternar visualização" aria-label="Alternar visualização">☷</button></div></div>
           <div class="filter-chips" id="filter-chips"></div>
           <div class="game-grid collection-grid" id="collection-grid"></div>
         </section>
@@ -95,7 +95,7 @@
     <p class="account-auth-status" id="account-auth-status" aria-live="polite"></p>
   </dialog>
 
-  <dialog class="game-dialog" id="game-dialog">
+  <dialog class="game-dialog" id="game-dialog" aria-labelledby="dialog-title">
     <form id="game-form">
       <div class="dialog-head"><div><p class="eyebrow" id="dialog-eyebrow">SUA PRÓXIMA AVENTURA</p><h2 id="dialog-title">Adicionar jogo<span class="heading-dot">.</span></h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Fechar">×</button></div>
       <input type="hidden" id="game-id">

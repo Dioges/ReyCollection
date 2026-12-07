@@ -31,31 +31,46 @@ const GENRE_CHOICES = [
   ['Terror', 'theme', ['Horror']], ['Sobrevivência', 'theme', ['Survival']], ['Mundo aberto', 'theme', ['Open world']], ['Sandbox', 'theme', ['Sandbox']],
 ];
 
-// Apelidos da IGDB convertidos para as plataformas do formulário.
+// Apelidos da IGDB convertidos para as plataformas do formulário. Os padrões comparam o nome inteiro:
+// um trecho solto confundia "PC Engine" com "PC" e "Nintendo Switch 2" com "Nintendo Switch".
 const PLATFORM_ALIASES = [
-  [/playstation 5|ps5/i, 'PlayStation 5'], [/playstation 4|ps4/i, 'PlayStation 4'], [/playstation 3|ps3/i, 'PlayStation 3'],
-  [/xbox series/i, 'Xbox Series X|S'], [/xbox one/i, 'Xbox One'], [/xbox 360/i, 'Xbox 360'],
-  [/nintendo switch/i, 'Nintendo Switch'], [/windows|pc|steam os/i, 'PC'],
+  [/^(playstation 5|ps5)$/i, 'PlayStation 5'], [/^(playstation 4|ps4)$/i, 'PlayStation 4'], [/^(playstation 3|ps3)$/i, 'PlayStation 3'],
+  [/^xbox series( x\|s| x\/s)?$/i, 'Xbox Series X|S'], [/^xbox one$/i, 'Xbox One'], [/^xbox 360$/i, 'Xbox 360'],
+  [/^nintendo switch$/i, 'Nintendo Switch'], [/^(pc( \(microsoft windows\))?|windows|steam ?os)$/i, 'PC'],
 ];
 
 let results = [];
 let filterOptions = null;
 let filterRequest = null;
+// Identifica a pesquisa mais recente; respostas de pesquisas anteriores são descartadas.
+let searchSequence = 0;
 
 export const getIgdbResult = (index) => results[index];
+// Limpa os resultados e descarta uma pesquisa ainda em andamento (ex.: o formulário foi reaberto).
 export function clearIgdbResults() {
   results = [];
+  searchSequence++;
+  $('#igdb-search-submit').disabled = false;
 }
 
 // Compara nomes ignorando acentos, caixa e pontuação.
 const normalizeName = (value) => String(value).normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
 
-export function normalizedPlatform(names = []) {
-  for (const name of names) {
+// Converte as plataformas de um jogo da IGDB na plataforma do formulário. Se a pessoa filtrou a
+// pesquisa por uma plataforma que o jogo tem, ela é a escolhida; senão vale a primeira da lista.
+export function normalizedPlatform(names = [], preferred = '') {
+  const wanted = preferred ? normalizeName(preferred) : '';
+  const preferredName = wanted && names.find((name) => normalizeName(name) === wanted);
+  for (const name of preferredName ? [preferredName] : names) {
     for (const [pattern, value] of PLATFORM_ALIASES) if (pattern.test(name)) return value;
     if (name) return name;
   }
   return 'Outro';
+}
+
+// Nome da plataforma escolhida no filtro da pesquisa IGDB ('' se nenhuma).
+export function selectedFilterPlatform() {
+  return $('#igdb-platform-filter').selectedOptions[0]?.dataset.platformName || '';
 }
 
 async function invokeIgdb(body) {
@@ -193,19 +208,23 @@ export async function searchIgdb() {
     $('#igdb-results').innerHTML = '';
     return;
   }
+  const sequence = ++searchSequence;
   $('#igdb-search-submit').disabled = true;
   status.textContent = 'Pesquisando no catálogo da IGDB…';
+  results = [];
   $('#igdb-results').innerHTML = '';
   try {
     const data = await invokeIgdb({ action: 'search', q: query, platform: $('#igdb-platform-filter').value, genre: $('#igdb-genre-filter').value });
+    if (sequence !== searchSequence) return;
     results = Array.isArray(data.games) ? data.games : [];
     status.textContent = results.length ? `${results.length} resultado(s) encontrado(s).` : 'Busca concluída.';
     renderIgdbResults();
   } catch (error) {
+    if (sequence !== searchSequence) return;
     const message = databaseError(error);
     status.textContent = message.includes('Failed to fetch') ? 'Não foi possível conectar ao serviço da IGDB.' : message;
     $('#igdb-results').innerHTML = '';
   } finally {
-    $('#igdb-search-submit').disabled = false;
+    if (sequence === searchSequence) $('#igdb-search-submit').disabled = false;
   }
 }

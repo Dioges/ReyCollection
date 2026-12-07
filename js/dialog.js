@@ -2,7 +2,7 @@
 import { commit } from './db.js';
 import { $ } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, getIgdbResult, loadIgdbFilters, normalizedPlatform, populateIgdbFilters } from './igdb.js';
+import { clearIgdbResults, getIgdbResult, loadIgdbFilters, normalizedPlatform, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
 import { palettes } from './model.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -14,12 +14,17 @@ const heading = (text) => `${text}<span class="heading-dot">.</span>`;
 
 // Seleciona a plataforma no formulário, criando a opção se ela não estiver na lista fixa
 // (ex.: "Super Nintendo" vindo da IGDB); sem isso o campo obrigatório ficava vazio na edição.
+// Só uma opção extra existe por vez: a anterior é removida para a lista não crescer a cada uso.
 function setPlatformValue(platform) {
   const select = $('#game-platform');
+  select.querySelectorAll('option[data-extra]').forEach((option) => {
+    if (option.value !== platform) option.remove();
+  });
   if (platform && ![...select.options].some((option) => option.value === platform)) {
     const option = document.createElement('option');
     option.value = platform;
     option.textContent = platform;
+    option.dataset.extra = '';
     select.append(option);
   }
   select.value = platform;
@@ -79,7 +84,7 @@ export function selectIgdbGame(index) {
   selectedIgdbGame = source;
   $('#game-title').value = source.name || '';
   $('#game-genre').value = joinWithinLimit(source.genres || [], 200);
-  setPlatformValue(normalizedPlatform(source.platforms || []));
+  setPlatformValue(normalizedPlatform(source.platforms || [], selectedFilterPlatform()));
   $('#game-status').value = 'Quero jogar';
   $('#game-rating').value = '';
   $('#game-price').value = '';
