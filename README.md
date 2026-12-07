@@ -33,10 +33,10 @@ Para configurar o Google, crie um cliente OAuth do tipo Web no Google Auth Platf
 
 ## Publicar no Vercel
 
-O site é estático: não há etapa de build. Importe o repositório no [Vercel](https://vercel.com/new) com o preset **Other**, sem comando de build e com a raiz do repositório como diretório de saída. Cada push na branch de produção publica o site; as outras branches geram endereços de pré-visualização.
+O site é estático: não há etapa de build. Importe o repositório no [Vercel](https://vercel.com/new); o `vercel.json` já define como publicar. Cada push na branch de produção publica o site; as outras branches geram endereços de pré-visualização.
 
 - `vercel.json` define os cabeçalhos de segurança (CSP, `X-Frame-Options` etc.). A CSP libera só o projeto Supabase deste app; se trocar de projeto, atualize o endereço em `connect-src`.
-- `.vercelignore` funciona como lista de permissão: só `index.html`, `styles.css`, `favicon.svg`, `supabase-config.js` e `js/` são publicados. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404.
+- A lista `builds` do `vercel.json` define o que é publicado: só `index.html`, `styles.css`, `favicon.svg`, `supabase-config.js` e `js/*.js`. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404. Com `builds`, o Vercel ignora o Framework Preset e os comandos de build do painel do projeto; sem ele, o projeto (configurado como servidor Node) procura um arquivo de servidor e o deploy falha.
 - Não execute `server.mjs` no Vercel; ele serve só para desenvolvimento local.
 
 Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site (como o antigo GitHub Pages), exporte um backup no site antigo e importe-o no novo.
