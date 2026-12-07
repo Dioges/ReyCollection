@@ -8,7 +8,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 - Cadastro e edição de título, plataforma, gênero, status, nota, preço, data e observações.
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
 - Lista de desejos, filtros da coleção, modo escuro e layout adaptável a celular.
-- Backup em JSON para exportar e importar a coleção.
+- Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.
 - Banco Postgres no Supabase, com isolamento das coleções por sessão e políticas RLS.
 - Login por Google ou Apple para acessar a mesma coleção em outros dispositivos.
 

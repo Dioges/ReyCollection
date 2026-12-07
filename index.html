@@ -97,6 +97,19 @@
     <p class="account-auth-status" id="account-auth-status" aria-live="polite"></p>
   </dialog>
 
+  <dialog class="account-dialog" id="import-dialog" aria-labelledby="import-dialog-title">
+    <form method="dialog">
+      <div class="account-dialog-head"><div><p class="eyebrow">IMPORTAR BACKUP</p><h2 id="import-dialog-title">Como importar?<span class="heading-dot" aria-hidden="true">.</span></h2></div><button value="cancel" class="close-button" aria-label="Cancelar importação">×</button></div>
+      <p class="account-dialog-copy" id="import-dialog-copy"></p>
+      <div class="account-provider-group">
+        <button value="merge" class="provider-button" autofocus>Mesclar com a coleção atual</button>
+        <small class="import-hint">Adiciona os jogos novos e atualiza os que estão mais recentes no arquivo. Nada é apagado.</small>
+        <button value="replace" class="provider-button replace-button">Substituir a coleção atual</button>
+        <small class="import-hint">A coleção fica igual ao arquivo: jogos que não estão nele são apagados.</small>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="game-dialog" id="game-dialog" aria-labelledby="dialog-title">
     <form id="game-form">
       <div class="dialog-head"><div><p class="eyebrow" id="dialog-eyebrow">SUA PRÓXIMA AVENTURA</p><h2 id="dialog-title">Adicionar jogo<span class="heading-dot" aria-hidden="true">.</span></h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Fechar">×</button></div>

@@ -69,6 +69,25 @@ export function mergeByNewest(other, preferred) {
   return [...merged.values()];
 }
 
+// Mescla um backup importado com a coleção atual sem apagar nada: jogos novos entram no início da lista
+// e um jogo que já existe só é trocado se a versão do arquivo for mais recente.
+// Devolve a lista nova e os ids adicionados e atualizados.
+export function mergeImport(current, imported) {
+  const currentById = new Map(current.map((g) => [g.id, g]));
+  const added = [];
+  const updated = new Map();
+  for (const g of imported) {
+    const existing = currentById.get(g.id);
+    if (!existing) added.push(g);
+    else if (gameStamp(g) > gameStamp(existing)) updated.set(g.id, g);
+  }
+  return {
+    games: [...added, ...current.map((g) => updated.get(g.id) || g)],
+    added: added.map((g) => g.id),
+    updated: [...updated.keys()],
+  };
+}
+
 // Reaplica as alterações locais pendentes sobre a versão mais nova do banco (gravada por outro dispositivo).
 export function applyLocalChanges(remote, local, changed, deleted) {
   const localById = new Map(local.map((g) => [g.id, g]));

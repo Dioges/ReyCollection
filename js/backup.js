@@ -1,7 +1,8 @@
-// Backup da coleção em JSON: exportar para arquivo e importar substituindo a coleção.
+// Backup da coleção em JSON: exportar para arquivo e importar mesclando com a coleção ou substituindo-a.
 import { commit } from './db.js';
 import { todayLocal } from './format.js';
-import { normalizeGames } from './model.js';
+import { $ } from './dom.js';
+import { mergeImport, normalizeGames } from './model.js';
 import { notify } from './render.js';
 import { state } from './state.js';
 
@@ -34,10 +35,39 @@ export async function importBackup(file) {
     notify('Nenhum jogo válido encontrado no arquivo.');
     return;
   }
-  if (!confirm(`Importar ${imported.length} jogo(s)? A coleção atual será substituída.`)) return;
+  const ignored = skipped ? ` ${skipped} item(ns) inválido(s) ignorado(s).` : '';
+  // Coleção vazia: não há o que perder, importa direto.
+  const mode = state.games.length ? await askImportMode(imported.length, skipped) : 'replace';
+  if (mode === 'merge') {
+    const result = mergeImport(state.games, imported);
+    if (!result.added.length && !result.updated.length) {
+      notify('Nada a importar: a coleção já tem todos os jogos do arquivo, nas versões mais recentes.');
+      return;
+    }
+    if (!await commit(() => { state.games = result.games; }, { changed: [...result.added, ...result.updated] })) {
+      notify('Não foi possível salvar a importação no banco.');
+      return;
+    }
+    notify(`${result.added.length} jogo(s) novo(s) e ${result.updated.length} atualizado(s).${ignored}`);
+    return;
+  }
+  if (mode !== 'replace') return;
   if (!await commit(() => { state.games = imported; }, { replace: true })) {
     notify('Não foi possível salvar a importação no banco.');
     return;
   }
-  notify(`${imported.length} jogos importados.${skipped ? ` ${skipped} item(ns) inválido(s) ignorado(s).` : ''}`);
+  notify(`${imported.length} jogos importados.${ignored}`);
+}
+
+// Pergunta se o backup deve ser mesclado com a coleção ou substituí-la. Devolve 'merge', 'replace' ou ''
+// (cancelado, inclusive com Esc).
+function askImportMode(count, skipped) {
+  const dialog = $('#import-dialog');
+  $('#import-dialog-copy').textContent = `O arquivo tem ${count} jogo(s)${skipped ? ` válido(s); ${skipped} item(ns) inválido(s) serão ignorados` : ''}. `
+    + `Sua coleção atual tem ${state.games.length}, contando a lista de desejos.`;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'cancel' ? '' : dialog.returnValue), { once: true });
+  });
 }

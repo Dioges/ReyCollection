@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, mergeByNewest, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, mergeByNewest, mergeImport, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -46,6 +46,16 @@ test('mergeByNewest fica com a versão mais recente e, no empate, com a preferid
   );
   const byId = Object.fromEntries(merged.map((g) => [g.id, g.title]));
   assert.deepEqual(byId, { a: 'local novo', b: 'conta', c: 'Jogo c' });
+});
+
+test('mergeImport adiciona novos, atualiza só versões mais recentes e não apaga nada', () => {
+  const current = [game('a', { updatedAt: 5, title: 'atual a' }), game('b', { updatedAt: 5, title: 'atual b' }), game('c')];
+  const imported = [game('a', { updatedAt: 9, title: 'arquivo a' }), game('b', { updatedAt: 2, title: 'arquivo b' }), game('n', { title: 'novo' })];
+  const result = mergeImport(current, imported);
+  assert.deepEqual(result.games.map((g) => g.title), ['novo', 'arquivo a', 'atual b', 'Jogo c']);
+  assert.deepEqual(result.added, ['n']);
+  assert.deepEqual(result.updated, ['a']);
+  assert.deepEqual(mergeImport(current, [game('c')]).added, []);
 });
 
 test('applyLocalChanges reaplica edições, inclusões e exclusões sobre o banco', () => {
