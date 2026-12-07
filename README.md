@@ -107,4 +107,18 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 
 ## Testes
 
-Rode `npm test` (Node 18 ou superior). Os testes ficam em `tests/` e cobrem as regras de dados (`model.js`), a formatação (`format.js`) e a conversão de plataformas da IGDB. No GitHub, o workflow `.github/workflows/testes.yml` roda os mesmos testes e confere a sintaxe dos módulos a cada push.
+Rode `npm test` (Node 18 ou superior). Os testes ficam em `tests/` e cobrem as regras de dados (`model.js`), a formatação (`format.js`), a conversão de plataformas da IGDB e a leitura do CSV do GameEye.
+
+### Testes no navegador (E2E)
+
+Os testes em `tests/e2e/` usam o [Playwright](https://playwright.dev) para abrir o app no navegador e conferir os fluxos principais: cadastro, aviso de repetido, mídia digital, excluir e desfazer, pesquisa e capas da IGDB (no formulário e em lote, com o limite de pesquisas), importação de backup e do GameEye, "Comprei!", sincronização entre dispositivos, telas, filtros, tema e a tela de celular. O Supabase e a IGDB são simulados (`tests/e2e/fixtures/mock-supabase.js`): nenhum teste toca no banco real nem precisa de credenciais. Um teste falha também se aparecer erro no console da página.
+
+```bash
+npm install
+npx playwright install chromium   # uma vez
+npm run test:e2e
+```
+
+O Playwright sobe o `server.mjs` sozinho na porta 3100 (mude com `E2E_PORT`). Para usar o Edge ou o Chrome já instalados em vez do Chromium baixado, rode com `PW_CHANNEL=msedge` ou `PW_CHANNEL=chrome`. O CSV de `tests/e2e/fixtures/gameeye.csv` tem dados inventados no formato do GameEye.
+
+No GitHub, o workflow `.github/workflows/testes.yml` confere a sintaxe dos módulos e roda os testes do Node e os do navegador a cada push e pull request.

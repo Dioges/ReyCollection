@@ -1,0 +1,41 @@
+// Telas, filtros e tema.
+import { expect, openApp, test, titles } from './helpers.mjs';
+
+test('as três telas abrem e o endereço acompanha a tela', async ({ page }) => {
+  await openApp(page, 'inicio');
+  await expect(page.locator('#view-inicio')).toBeVisible();
+  await expect(page.locator('#recent-grid .game-card')).toHaveCount(5);
+  await page.click('[data-view="colecao"]');
+  await expect(page.locator('#view-colecao')).toBeVisible();
+  await expect(page).toHaveURL(/#colecao$/);
+  await expect(page.locator('#collection-grid .game-card')).toHaveCount(7);
+  await page.click('[data-view="wishlist"]');
+  await expect(page.locator('#wishlist-grid .game-card')).toHaveCount(2);
+  await page.goBack();
+  await expect(page.locator('#view-colecao')).toBeVisible();
+});
+
+test('busca, filtro por plataforma e ordenação', async ({ page }) => {
+  await openApp(page);
+  await page.fill('#search-input', 'zelda');
+  expect(await titles(page)).toEqual(expect.arrayContaining(['The Legend of Zelda: Tears of the Kingdom', 'Zelda: A Link Between Worlds']));
+  expect(await titles(page)).toHaveLength(2);
+  await page.fill('#search-input', '');
+  await page.selectOption('#collection-platform-filter', 'PC');
+  expect(await titles(page)).toEqual(['Hades']);
+  await page.selectOption('#collection-platform-filter', '');
+  await page.selectOption('#sort-select', 'title');
+  const sorted = await titles(page);
+  expect(sorted).toEqual([...sorted].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+});
+
+test('o tema escuro fica salvo', async ({ page }) => {
+  await openApp(page);
+  // O navegador dos testes usa o tema claro do sistema.
+  await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
+  await page.click('#theme-toggle');
+  await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+  await page.reload();
+  await expect(page.locator('#save-status')).toHaveText(/sincronizada/);
+  await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+});

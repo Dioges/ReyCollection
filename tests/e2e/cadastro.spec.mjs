@@ -1,0 +1,103 @@
+// Cadastro, edição e exclusão de jogos.
+import { backToTab, cardAction, expect, openApp, openManualForm, remoteGame, remoteGames, submitForm, test, titles } from './helpers.mjs';
+
+test.beforeEach(({ page }) => openApp(page));
+
+test('cadastro manual grava no banco e aparece na coleção', async ({ page }) => {
+  await openManualForm(page);
+  await page.fill('#game-title', 'Astro Bot');
+  await page.selectOption('#game-platform', 'PlayStation 5');
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  await expect(page.locator('#toast')).toHaveText('Jogo adicionado à coleção.');
+  expect(await titles(page)).toContain('Astro Bot');
+  const saved = (await remoteGames(page)).find((g) => g.title === 'Astro Bot');
+  expect(saved).toMatchObject({ platform: 'PlayStation 5', wishlist: false, digital: false });
+});
+
+test('jogo repetido avisa antes e só grava no segundo clique', async ({ page }) => {
+  const count = (await remoteGames(page)).length;
+  await openManualForm(page);
+  await page.fill('#game-title', 'pokemon red');
+  await page.selectOption('#game-platform', 'Game Boy');
+  await submitForm(page);
+  await expect(page.locator('#duplicate-warning')).toBeVisible();
+  await expect(page.locator('#duplicate-warning')).toContainText('Pokémon Red');
+  expect(await remoteGames(page)).toHaveLength(count);
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  expect(await remoteGames(page)).toHaveLength(count + 1);
+  // Um cadastro novo começa sem o aviso.
+  await page.click('#add-game-top');
+  await expect(page.locator('#duplicate-warning')).toBeHidden();
+});
+
+test('cópia digital não é repetida da física, mas duas digitais são', async ({ page }) => {
+  const addDigital = async () => {
+    await openManualForm(page);
+    await page.fill('#game-title', 'Pokémon Red');
+    await page.selectOption('#game-platform', 'Game Boy');
+    await page.check('#game-digital', { force: true });
+    await submitForm(page);
+  };
+  await addDigital();
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  const digital = (await remoteGames(page)).find((g) => g.title === 'Pokémon Red' && g.digital);
+  expect(digital).toBeTruthy();
+  await expect(page.locator(`#collection-grid .game-card[data-id="${digital.id}"] .game-meta`)).toContainText('Digital');
+  await addDigital();
+  await expect(page.locator('#duplicate-warning')).toBeVisible();
+  await page.click('#cancel-dialog');
+  // Editar abre com a caixa marcada.
+  await cardAction(page, 'edit', digital.id);
+  await expect(page.locator('#game-digital')).toBeChecked();
+});
+
+test('editar sem trocar título e plataforma salva direto', async ({ page }) => {
+  await cardAction(page, 'edit', 'ffffff');
+  await page.fill('#game-notes', 'editado');
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  expect((await remoteGame(page, 'ffffff')).notes).toBe('editado');
+});
+
+test('excluir na hora e desfazer devolve o jogo à mesma posição', async ({ page }) => {
+  const before = (await remoteGames(page)).map((g) => g.id);
+  await cardAction(page, 'delete', 'bb');
+  await expect(page.locator('#toast')).toContainText('“Elden Ring” excluído.');
+  expect(await titles(page)).not.toContain('Elden Ring');
+  expect((await remoteGames(page)).map((g) => g.id)).not.toContain('bb');
+  await page.click('.toast-action');
+  await expect(page.locator('#toast')).toHaveText('Jogo restaurado.');
+  expect((await remoteGames(page)).map((g) => g.id)).toEqual(before);
+  expect(await titles(page)).toContain('Elden Ring');
+});
+
+test('jogo escolhido na pesquisa da IGDB entra com a capa', async ({ page }) => {
+  await page.evaluate(() => {
+    window.MOCK_INVOKE = async (body) => ({ error: null, data: body.action === 'search'
+      ? { games: [{ id: 77, name: 'Astral Chain', platforms: ['Nintendo Switch'], coverImage: 'co1abc', genres: ['Action'] }] }
+      : { platforms: [], genres: [], themes: [] } });
+  });
+  await page.click('#add-game-top');
+  await page.fill('#igdb-search-input', 'astral');
+  await page.click('#igdb-search-submit');
+  await page.click('[data-igdb-select="0"]');
+  await expect(page.locator('#cover-preview img')).toHaveAttribute('src', /co1abc\.jpg$/);
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  const saved = (await remoteGames(page)).find((g) => g.title === 'Astral Chain');
+  expect(saved).toMatchObject({ platform: 'Nintendo Switch', igdbId: 77, coverImage: 'co1abc' });
+});
+
+test('alterações de outro dispositivo aparecem ao voltar para a aba', async ({ page }) => {
+  // O app espera 5 s entre duas buscas no banco; a primeira foi ao abrir.
+  await page.waitForTimeout(5200);
+  await page.evaluate(() => window.MOCK_REMOTE_EDIT((games) => [
+    { ...games[0], id: 'novo', title: 'Jogo do celular', updatedAt: Date.now() },
+    ...games.map((g) => (g.id === 'bb' ? { ...g, title: 'Elden Ring (editado no celular)', updatedAt: Date.now() } : g)),
+  ]));
+  await backToTab(page);
+  await expect(page.locator('#toast')).toHaveText('A coleção foi atualizada com alterações de outro dispositivo.');
+  expect(await titles(page)).toEqual(expect.arrayContaining(['Jogo do celular', 'Elden Ring (editado no celular)']));
+});
