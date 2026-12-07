@@ -1,0 +1,87 @@
+// Service worker: guarda os arquivos do app para ele abrir sem internet (a coleção, nesse caso, vem da cópia
+// salva no navegador e fica só para leitura; veja js/offline.js).
+// Arquivos do próprio site: rede primeiro (o app atualizado chega na hora) e, sem rede, a cópia guardada.
+// Biblioteca do Supabase no CDN: a URL tem a versão, então a cópia guardada vale até a versão mudar.
+// O banco, a IGDB, as capas e o Analytics não passam pelo cache.
+// Ao incluir um arquivo que o app carrega (módulo, fonte, ícone), acrescente-o em SHELL; um teste confere os módulos.
+const CACHE = 'rey-app-v1';
+const SHELL = [
+  '/',
+  '/index.html',
+  '/styles.css',
+  '/favicon.svg',
+  '/supabase-config.js',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/apple-touch-icon.png',
+  '/fonts/dm-sans-latin.woff2',
+  '/fonts/dm-sans-latin-ext.woff2',
+  '/fonts/manrope-latin.woff2',
+  '/fonts/manrope-latin-ext.woff2',
+  '/js/analytics.js',
+  '/js/backup.js',
+  '/js/covers.js',
+  '/js/db.js',
+  '/js/dialog.js',
+  '/js/dom.js',
+  '/js/format.js',
+  '/js/gameye.js',
+  '/js/icons.js',
+  '/js/igdb.js',
+  '/js/main.js',
+  '/js/model.js',
+  '/js/offline.js',
+  '/js/platforms.js',
+  '/js/render.js',
+  '/js/state.js',
+];
+const SUPABASE_LIBRARY = /^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+\//;
+
+self.addEventListener('install', (event) => {
+  // cache: 'reload' evita copiar uma versão antiga que estivesse no cache HTTP do navegador.
+  event.waitUntil(caches.open(CACHE)
+    .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+    .then(() => self.clients.claim()));
+});
+
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const cached = await cache.match(request, { ignoreSearch: true })
+      || (request.mode === 'navigate' ? await cache.match('/index.html') : undefined);
+    if (cached) return cached;
+    throw error;
+  }
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) cache.put(request, response.clone());
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin === self.location.origin) {
+    if (url.pathname.startsWith('/_vercel/')) return;
+    event.respondWith(networkFirst(request));
+  } else if (SUPABASE_LIBRARY.test(request.url)) {
+    event.respondWith(cacheFirst(request));
+  }
+});

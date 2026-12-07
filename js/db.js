@@ -1,6 +1,7 @@
 // Persistência no Supabase: sessão (anônima ou com conta), sincronização e fila de gravação.
 import { $, $$ } from './dom.js';
 import { applyLocalChanges, captureGames, mergeByNewest, normalizeGames, revertOperation } from './model.js';
+import { clearOfflineCopy, saveOfflineCopy } from './offline.js';
 import { notify, render } from './render.js';
 import { state } from './state.js';
 
@@ -93,6 +94,7 @@ export async function initializeDatabase() {
   if (user.is_anonymous && row?.transferred_at) await setTransferred(user.id, false);
 
   ready = true;
+  saveOfflineCopy(user.id, state.games);
   renderAccount();
   $('#save-status').textContent = '● Coleção sincronizada com o banco';
   client.auth.onAuthStateChange(handleAuthChange);
@@ -107,6 +109,7 @@ function handleAuthChange(event, session) {
   const sessionUser = session?.user;
   if (event === 'SIGNED_OUT' || !sessionUser || sessionUser.id !== user.id) {
     ready = false;
+    clearOfflineCopy();
     $('#save-status').textContent = 'Sessão alterada; recarregando…';
     notify(event === 'SIGNED_OUT' ? 'Você saiu da conta em outra aba ou a sessão expirou. Recarregando…' : 'A conta foi trocada em outra aba. Recarregando…');
     setTimeout(() => location.reload(), 1800);
@@ -166,6 +169,7 @@ export async function signOut() {
     localStorage.removeItem(AUTH_STORAGE_KEY);
   }
   sessionStorage.removeItem(PENDING_AUTH_KEY);
+  clearOfflineCopy();
   location.reload();
 }
 
@@ -267,6 +271,7 @@ function save(rollback) {
   return pending.then(
     () => {
       $('#save-status').textContent = '● Coleção salva no banco';
+      saveOfflineCopy(user.id, state.games);
       return true;
     },
     (error) => {
@@ -276,9 +281,15 @@ function save(rollback) {
   );
 }
 
+export const OFFLINE_MESSAGE = 'Sem conexão: a coleção está só para leitura até a internet voltar.';
+
 // Aplica uma alteração (mutate deve reatribuir state.games), mostra na tela e grava.
 // Se a gravação falhar, desfaz só os jogos desta operação, preservando alterações feitas depois dela.
 export async function commit(mutate, { changed = [], deleted = [], replace = false } = {}) {
+  if (state.offline) {
+    notify(OFFLINE_MESSAGE);
+    return false;
+  }
   const ids = [...new Set([...changed, ...deleted])];
   const previous = state.games;
   const before = captureGames(state.games, ids);
@@ -325,6 +336,7 @@ export function refreshFromRemote() {
     if (!row || row.updated_at === remoteVersion) return false;
     remoteVersion = row.updated_at;
     state.games = applyLocalChanges(normalizeGames(row.games), state.games, changedIds, deletedIds);
+    saveOfflineCopy(user.id, state.games);
     render();
     notify('A coleção foi atualizada com alterações de outro dispositivo.');
     return true;

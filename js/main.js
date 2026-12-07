@@ -2,10 +2,12 @@
 import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
 import { bindCoversDialog, choosePendingCover, openCoversDialog, startCovers, stopCovers } from './covers.js';
-import { authenticate, commit, databaseError, initializeDatabase, refreshFromRemote, signOut } from './db.js';
+import { authenticate, commit, databaseError, initializeDatabase, OFFLINE_MESSAGE, refreshFromRemote, signOut } from './db.js';
 import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
+import { normalizeGames } from './model.js';
+import { readOfflineCopy, registerServiceWorker } from './offline.js';
 import { notify, render, renderCollection, renderPlatforms, showView } from './render.js';
 import { state, VIEWS } from './state.js';
 
@@ -34,7 +36,7 @@ function deleteGame(game) {
     state.games = state.games.filter((g) => g.id !== game.id);
   }, { deleted: [game.id] }).then((ok) => {
     if (!ok) {
-      notify('Não foi possível excluir; o jogo foi restaurado.');
+      if (!state.offline) notify('Não foi possível excluir; o jogo foi restaurado.');
       return;
     }
     notify(`“${game.title}” excluído.`, { label: 'Desfazer', onClick: () => restoreGame(game, index) });
@@ -57,8 +59,16 @@ function setActivePlatform(platform) {
 }
 
 // Um único listener trata os cliques de toda a página (inclusive em elementos recriados pelo render).
+// Sem conexão, a coleção fica só para leitura: as ações que gravam avisam antes de abrir qualquer janela.
+// (Abrir um jogo continua possível, para ver os detalhes; salvar é bloqueado em commit.)
+const WRITE_ACTIONS = '#add-game-top, #add-wishlist, #empty-add, #delete-game, [data-action="bought"], [data-tool="import"], [data-tool="covers"], [data-cover-pending]';
+
 function handleClick(event) {
   let target;
+  if (state.offline && closest(event, WRITE_ACTIONS)) {
+    notify(OFFLINE_MESSAGE);
+    return;
+  }
   if ((target = closest(event, '[data-igdb-select]'))) return selectIgdbGame(Number(target.dataset.igdbSelect));
   if (closest(event, '#manual-entry-button')) return showManualFields();
   if ((target = closest(event, '[data-view]'))) {
@@ -170,7 +180,20 @@ function bindEvents() {
   });
 }
 
+// Sem banco (sem internet, por exemplo): mostra a última cópia da coleção salva neste navegador, só para leitura,
+// e recarrega quando a conexão voltar.
+function openOffline(copy) {
+  state.offline = true;
+  state.games = normalizeGames(copy.games);
+  document.body.classList.add('offline');
+  const when = new Date(copy.savedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  $('#save-status').textContent = `Sem conexão: cópia de ${when}, só para leitura`;
+  notify('Sem conexão: mostrando a última cópia da coleção, só para leitura.');
+  window.addEventListener('online', () => location.reload(), { once: true });
+}
+
 async function start() {
+  registerServiceWorker();
   // Sem escolha salva, segue o tema do sistema.
   const savedTheme = localStorage.getItem('rey-theme');
   if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.body.classList.add('dark');
@@ -182,8 +205,12 @@ async function start() {
   try {
     await initializeDatabase();
   } catch (error) {
-    $('#save-status').textContent = `Banco não configurado ou indisponível: ${databaseError(error)}`;
-    state.games = [];
+    const copy = readOfflineCopy();
+    if (copy) openOffline(copy);
+    else {
+      $('#save-status').textContent = `Banco não configurado ou indisponível: ${databaseError(error)}`;
+      state.games = [];
+    }
   }
   render();
   showView(initialView);

@@ -16,6 +16,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     channel: process.env.PW_CHANNEL || undefined,
     trace: 'off',
+    // O service worker buscaria arquivos por fora das rotas simuladas; só os testes do PWA o liberam.
+    serviceWorkers: 'block',
     viewport: { width: 1280, height: 900 },
   },
   projects: [

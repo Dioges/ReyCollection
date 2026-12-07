@@ -1,6 +1,6 @@
 # Rey Collection
 
-Aplicação web para organizar uma coleção pessoal de jogos. A interface é estática e é publicada no Vercel. Os jogos são gravados no Supabase; não dependem do armazenamento local do navegador.
+Aplicação web para organizar uma coleção pessoal de jogos. A interface é estática e é publicada no Vercel. Os jogos são gravados no Supabase; o navegador guarda só uma cópia para consulta sem internet.
 
 ## Recursos
 
@@ -14,6 +14,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 - Importação do CSV exportado pelo app GameEye (veja abaixo).
 - Banco Postgres no Supabase, com isolamento das coleções por sessão e políticas RLS.
 - Login por Google ou Apple para acessar a mesma coleção em outros dispositivos.
+- Instalável como app (PWA) no celular e no computador. Sem internet, abre com a última cópia da coleção salva no navegador, só para leitura; alterações voltam a ser possíveis quando a conexão volta.
 
 ## Configurar o Supabase
 
@@ -39,8 +40,9 @@ Para configurar o Google, crie um cliente OAuth do tipo Web no Google Auth Platf
 O site é estático: não há etapa de build. Importe o repositório no [Vercel](https://vercel.com/new); o `vercel.json` já define como publicar. Cada push na branch de produção publica o site; as outras branches geram endereços de pré-visualização.
 
 - `vercel.json` define os cabeçalhos de segurança (CSP, `X-Frame-Options` etc.). A CSP libera só o projeto Supabase deste app; se trocar de projeto, atualize o endereço em `connect-src`.
-- A lista `builds` do `vercel.json` define o que é publicado: só `index.html`, `styles.css`, `favicon.svg`, `supabase-config.js`, `js/*.js` e `fonts/*.woff2`. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404. Com `builds`, o Vercel ignora o Framework Preset e os comandos de build do painel do projeto; sem ele, o projeto (configurado como servidor Node) procura um arquivo de servidor e o deploy falha.
+- A lista `builds` do `vercel.json` define o que é publicado: só `index.html`, `styles.css`, `favicon.svg`, `supabase-config.js`, `js/*.js`, `fonts/*.woff2`, `sw.js`, `manifest.webmanifest` e `icons/*.png`. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404. Com `builds`, o Vercel ignora o Framework Preset e os comandos de build do painel do projeto; sem ele, o projeto (configurado como servidor Node) procura um arquivo de servidor e o deploy falha.
 - **Fontes:** DM Sans e Manrope ficam em `fonts/` (arquivos variáveis WOFF2, só os alfabetos latinos, licença SIL Open Font License) e são servidas pelo próprio site, com cache longo. Nada é carregado do Google Fonts, e a CSP só aceita fontes do próprio domínio. Se trocar um arquivo de fonte, mude também o nome dele, porque o navegador guarda as fontes por um ano.
+- **Uso sem internet:** `sw.js` é o service worker. Ele guarda os arquivos do app (lista `SHELL`) e busca sempre a versão nova quando há rede. Ao criar um arquivo que o app carrega (módulo, fonte, ícone), inclua-o em `SHELL`; um teste confere os módulos de `js/`. O banco, a IGDB e as capas não passam pelo cache. Os ícones ficam em `icons/` (192 e 512 px, uma versão *maskable* para Android e o `apple-touch-icon`).
 - Não execute `server.mjs` no Vercel; ele serve só para desenvolvimento local.
 - **Analytics:** o site carrega o Vercel Web Analytics, que conta visitas sem cookies. Para os dados aparecerem, ative em **Vercel → projeto → Analytics → Enable**. Até lá, o script responde 404 e nada é contado; o site funciona normalmente. No servidor local o script não é carregado.
 

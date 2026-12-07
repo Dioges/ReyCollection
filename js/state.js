@@ -7,4 +7,6 @@ export const state = {
   activeView: 'inicio',
   activePlatform: '',
   listView: false,
+  // Sem conexão com o banco: coleção carregada da cópia do navegador, só para leitura.
+  offline: false,
 };

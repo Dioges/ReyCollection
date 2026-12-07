@@ -4,7 +4,8 @@
 //   window.MOCK_INVOKE(body): resposta das chamadas à função igdb;
 //   window.MOCK_REMOTE_EDIT(fn): simula outro dispositivo gravando no banco;
 //   window.MOCK_REMOTE_GAMES(): o que está gravado no banco;
-//   window.MOCK_WRITES: número de gravações.
+//   window.MOCK_WRITES: número de gravações;
+//   window.MOCK_OFFLINE (antes de abrir a página): o banco não responde, como sem internet.
 (() => {
   const now = Date.now();
   const g = (id, title, platform, status, extra = {}) => ({ id, title, platform, genre: 'Aventura, RPG', status, rating: 8.5, price: 199.9, date: '2026-01-10', notes: '', wishlist: false, addedAt: now - id.length * 1000, updatedAt: now, cover: id.length, igdbId: null, coverImage: null, ...extra });
@@ -30,7 +31,9 @@
       select: () => b, eq: () => b,
       update: (p) => { payload = p; return b; },
       insert: (p) => { payload = p; return b; },
-      maybeSingle: () => result({ data: { games, updated_at: version, transferred_at: null }, error: null }),
+      maybeSingle: () => result(window.MOCK_OFFLINE
+        ? { data: null, error: { message: 'TypeError: Failed to fetch' } }
+        : { data: { games, updated_at: version, transferred_at: null }, error: null }),
       then: (ok, fail) => {
         if (payload?.games) { games = payload.games; version = payload.updated_at; }
         window.MOCK_WRITES = (window.MOCK_WRITES || 0) + 1;
