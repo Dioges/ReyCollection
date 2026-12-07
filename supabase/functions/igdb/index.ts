@@ -76,7 +76,7 @@ async function searchGames(query: string, platformId = '', genreId = '') {
     if (match) resolvedGenre = [kind, String(match.id)];
   }
   if (resolvedPlatformId) constraints.push(`platforms = ${resolvedPlatformId}`);
-  if (resolvedGenre?.[1]) constraints.push(`${resolvedGenre[1]}s = ${resolvedGenre[2]}`);
+  if (resolvedGenre?.[1]) constraints.push(`${resolvedGenre[0]}s = ${resolvedGenre[1]}`);
   const body = `fields name, first_release_date, genres.name, platforms.name, cover.image_id, summary; search "${safeQuery}"; where ${constraints.join(' & ')}; limit 12;`;
   const games = await igdbPost('games', body);
   return games.map((game: any) => ({

@@ -33,16 +33,16 @@ Depois de configurar `supabase-config.js`, envie os arquivos do projeto ao GitHu
 
 Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site, exporte um backup no site antigo e importe-o no Pages.
 
-## Habilitar pesquisa IGDB no GitHub Pages
+## Habilitar pesquisa IGDB
 
-O GitHub Pages não executa o servidor Node `server.mjs`. Para a pesquisa IGDB funcionar no site publicado, use a Edge Function incluída em `supabase/functions/igdb`:
+A pesquisa IGDB, tanto no site publicado quanto no desenvolvimento local, usa a Edge Function incluída em `supabase/functions/igdb`:
 
 1. Crie uma aplicação **Confidential** no [Twitch Developer Console](https://dev.twitch.tv/console/apps) e obtenha o Client ID e o Client Secret.
 2. Cadastre `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET` como secrets do projeto Supabase. Não os coloque no GitHub nem em `supabase-config.js`.
 3. Instale e autentique o [Supabase CLI](https://supabase.com/docs/guides/cli) e associe o diretório ao projeto com `supabase link --project-ref SEU_PROJECT_REF`.
 4. Publique a função com `supabase functions deploy igdb`.
 
-A aplicação chama essa função para buscar jogos e carregar as opções de filtros. O segredo da Twitch fica no ambiente da função. Para desenvolvimento local, `npm start` ainda inicia o servidor Node existente; configure as credenciais no `.env` local, que está excluído do Git.
+A aplicação chama essa função para buscar jogos e carregar as opções de filtros. O segredo da Twitch fica no ambiente da função.
 
 ## Desenvolvimento local
 
@@ -52,4 +52,4 @@ A aplicação chama essa função para buscar jogos e carregar as opções de fi
 npm start
 ```
 
-Abra `http://127.0.0.1:3000`. A pesquisa local usa o servidor Node existente e suas credenciais Twitch em `.env`; a persistência usa o mesmo banco Supabase da publicação.
+Abra `http://127.0.0.1:3000`. O `server.mjs` apenas serve os arquivos estáticos; a pesquisa IGDB usa a mesma Edge Function e a persistência usa o mesmo banco Supabase da publicação. Não é preciso `.env`.
