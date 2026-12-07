@@ -4,7 +4,8 @@ import { databaseError, getDatabaseClient } from './db.js';
 import { $, esc } from './dom.js';
 import { isImageId } from './model.js';
 
-// Consoles por geração; cada item lista os nomes aceitos (o primeiro é o exibido se a IGDB não o tiver).
+// Consoles por geração; cada item lista os nomes aceitos. O primeiro é o nome usado no app (formulário e
+// coleção) e o exibido no filtro da pesquisa quando a IGDB não tem a plataforma.
 const PLATFORM_GROUPS = [
   ['3ª geração · 8 bits', [['Nintendo Entertainment System', 'Nintendo Entertainment System (NES)', 'NES', 'Famicom'], ['Sega Master System'], ['Atari 7800'], ['Atari XEGS'], ['Amstrad GX4000']]],
   ['4ª geração · 16 bits', [['Super Nintendo Entertainment System', 'Super Nintendo', 'SNES'], ['Mega Drive/Genesis', 'Sega Mega Drive/Genesis', 'Sega Mega Drive', 'Genesis'], ['TurboGrafx-16/PC Engine', 'TurboGrafx-16', 'PC Engine'], ['Neo Geo', 'Neo Geo AES'], ['Neo Geo CD'], ['Sega CD', 'Mega-CD'], ['Game Boy'], ['Sega Game Gear', 'Game Gear'], ['Atari Lynx']]],
@@ -31,13 +32,10 @@ const GENRE_CHOICES = [
   ['Terror', 'theme', ['Horror']], ['Sobrevivência', 'theme', ['Survival']], ['Mundo aberto', 'theme', ['Open world']], ['Sandbox', 'theme', ['Sandbox']],
 ];
 
-// Apelidos da IGDB convertidos para as plataformas do formulário. Os padrões comparam o nome inteiro:
-// um trecho solto confundia "PC Engine" com "PC" e "Nintendo Switch 2" com "Nintendo Switch".
-const PLATFORM_ALIASES = [
-  [/^(playstation 5|ps5)$/i, 'PlayStation 5'], [/^(playstation 4|ps4)$/i, 'PlayStation 4'], [/^(playstation 3|ps3)$/i, 'PlayStation 3'],
-  [/^xbox series( x\|s| x\/s)?$/i, 'Xbox Series X|S'], [/^xbox one$/i, 'Xbox One'], [/^xbox 360$/i, 'Xbox 360'],
-  [/^nintendo switch$/i, 'Nintendo Switch'], [/^(pc( \(microsoft windows\))?|windows|steam ?os)$/i, 'PC'],
-];
+// Nomes da IGDB tratados como "PC". Compara o nome inteiro: um trecho solto confundia "PC Engine" com "PC".
+const PC_PATTERN = /^(pc( \(microsoft windows\))?|windows|steam ?os)$/i;
+// Plataformas do formulário fora da lista de consoles.
+const OTHER_PLATFORMS = ['PC', 'Outro'];
 
 let results = [];
 let filterOptions = null;
@@ -56,16 +54,35 @@ export function clearIgdbResults() {
 // Compara nomes ignorando acentos, caixa e pontuação.
 const normalizeName = (value) => String(value).normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').replace(/[^a-z0-9]/g, '');
 
-// Converte as plataformas de um jogo da IGDB na plataforma do formulário. Se a pessoa filtrou a
-// pesquisa por uma plataforma que o jogo tem, ela é a escolhida; senão vale a primeira da lista.
-export function normalizedPlatform(names = [], preferred = '') {
-  const wanted = preferred ? normalizeName(preferred) : '';
-  const preferredName = wanted && names.find((name) => normalizeName(name) === wanted);
-  for (const name of preferredName ? [preferredName] : names) {
-    for (const [pattern, value] of PLATFORM_ALIASES) if (pattern.test(name)) return value;
-    if (name) return name;
+// Nome usado no app para uma plataforma vinda da IGDB: o primeiro nome da lista de consoles
+// (ex.: "Sega Mega Drive/Genesis" vira "Mega Drive/Genesis"), "PC" para Windows, ou o próprio nome.
+export function canonicalPlatform(name) {
+  const text = String(name ?? '').trim();
+  if (PC_PATTERN.test(text)) return 'PC';
+  const key = normalizeName(text);
+  for (const [, systems] of PLATFORM_GROUPS) {
+    const aliases = systems.find((names) => names.some((alias) => normalizeName(alias) === key));
+    if (aliases) return aliases[0];
   }
-  return 'Outro';
+  return text;
+}
+
+// Plataformas do formulário por grupo: consoles da geração mais nova para a mais antiga, depois PC e Outro.
+export function formPlatformGroups() {
+  return [
+    ...PLATFORM_GROUPS.map(([label, systems]) => [label, systems.map(([name]) => name)]).reverse(),
+    ['Outras', OTHER_PLATFORMS],
+  ];
+}
+
+// Plataforma de um jogo da IGDB no formulário. Devolve as plataformas do jogo (sem repetir) e a escolhida:
+// a do filtro da pesquisa, se o jogo a tiver; a única, se só houver uma; senão '' para a pessoa escolher.
+// Antes valia a primeira da lista, e um jogo de Switch e Switch 2 virava sempre Switch.
+export function platformChoice(names = [], preferred = '') {
+  const options = [...new Set(names.filter(Boolean).map(canonicalPlatform).filter(Boolean))];
+  const wanted = preferred ? canonicalPlatform(preferred) : '';
+  if (wanted && options.includes(wanted)) return { value: wanted, options };
+  return { value: options.length === 1 ? options[0] : '', options };
 }
 
 // Nome da plataforma escolhida no filtro da pesquisa IGDB ('' se nenhuma).
@@ -192,7 +209,7 @@ function renderIgdbResults() {
       ? `<img src="https://images.igdb.com/igdb/image/upload/t_cover_small/${game.coverImage}.jpg" alt="" loading="lazy">`
       : '<div class="igdb-result-placeholder" aria-hidden="true">✳</div>';
     const year = game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : '';
-    const platforms = (game.platforms || []).slice(0, 3).join(', ');
+    const platforms = (game.platforms || []).join(', ');
     const details = [year, platforms].filter(Boolean).map(esc).join(' · ') || 'Plataforma não informada';
     const genres = game.genres?.length ? `<small>${esc(game.genres.join(', '))}</small>` : '';
     return `<article class="igdb-result">${image}<div class="igdb-result-copy"><strong>${esc(game.name)}</strong><span>${details}</span>${genres}</div>`

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
-import { normalizedPlatform } from '../js/igdb.js';
+import { canonicalPlatform, formPlatformGroups, platformChoice } from '../js/igdb.js';
 import { applyLocalChanges, captureGames, mergeByNewest, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
@@ -67,22 +67,34 @@ test('revertOperation preserva um jogo alterado de novo depois da operação', (
   assert.deepEqual(result.reverted, []);
 });
 
-test('normalizedPlatform não confunde plataformas de nome parecido', () => {
-  assert.equal(normalizedPlatform(['PC (Microsoft Windows)']), 'PC');
-  assert.equal(normalizedPlatform(['PC Engine']), 'PC Engine');
-  assert.equal(normalizedPlatform(['TurboGrafx-16/PC Engine']), 'TurboGrafx-16/PC Engine');
-  assert.equal(normalizedPlatform(['Nintendo Switch 2']), 'Nintendo Switch 2');
-  assert.equal(normalizedPlatform(['Nintendo Switch']), 'Nintendo Switch');
-  assert.equal(normalizedPlatform(['PlayStation 5']), 'PlayStation 5');
-  assert.equal(normalizedPlatform(['Xbox Series X|S']), 'Xbox Series X|S');
-  assert.equal(normalizedPlatform([]), 'Outro');
+test('canonicalPlatform usa o nome da lista de consoles e não confunde nomes parecidos', () => {
+  assert.equal(canonicalPlatform('PC (Microsoft Windows)'), 'PC');
+  assert.equal(canonicalPlatform('PC Engine'), 'TurboGrafx-16/PC Engine');
+  assert.equal(canonicalPlatform('Nintendo Switch 2'), 'Nintendo Switch 2');
+  assert.equal(canonicalPlatform('Switch 2'), 'Nintendo Switch 2');
+  assert.equal(canonicalPlatform('Nintendo Switch'), 'Nintendo Switch');
+  assert.equal(canonicalPlatform('Sega Mega Drive/Genesis'), 'Mega Drive/Genesis');
+  assert.equal(canonicalPlatform('Xbox Series X/S'), 'Xbox Series X|S');
+  assert.equal(canonicalPlatform('Mac'), 'Mac');
 });
 
-test('normalizedPlatform prefere a plataforma do filtro quando o jogo a tem', () => {
-  const platforms = ['PC (Microsoft Windows)', 'PlayStation 2', 'Xbox'];
-  assert.equal(normalizedPlatform(platforms), 'PC');
-  assert.equal(normalizedPlatform(platforms, 'PlayStation 2'), 'PlayStation 2');
-  assert.equal(normalizedPlatform(platforms, 'Dreamcast'), 'PC');
+test('platformChoice: Switch 2 não vira Switch e jogo multiplataforma pede escolha', () => {
+  assert.deepEqual(platformChoice(['Nintendo Switch 2']), { value: 'Nintendo Switch 2', options: ['Nintendo Switch 2'] });
+  assert.deepEqual(platformChoice(['Nintendo Switch', 'Nintendo Switch 2']), { value: '', options: ['Nintendo Switch', 'Nintendo Switch 2'] });
+  assert.equal(platformChoice(['Nintendo Switch', 'Nintendo Switch 2'], 'Nintendo Switch 2').value, 'Nintendo Switch 2');
+  assert.equal(platformChoice(['PC (Microsoft Windows)', 'PlayStation 5', 'Nintendo Switch'], '').value, '');
+  assert.equal(platformChoice(['PC (Microsoft Windows)', 'PlayStation 2'], 'Dreamcast').value, '');
+  assert.deepEqual(platformChoice(['PC (Microsoft Windows)', 'Windows']), { value: 'PC', options: ['PC'] });
+  assert.deepEqual(platformChoice([]), { value: '', options: [] });
+});
+
+test('formPlatformGroups lista Switch 2 e começa pela geração mais nova', () => {
+  const groups = formPlatformGroups();
+  assert.equal(groups[0][0], '9ª geração');
+  assert.ok(groups[0][1].includes('Nintendo Switch 2'));
+  assert.deepEqual(groups.at(-1), ['Outras', ['PC', 'Outro']]);
+  const all = groups.flatMap(([, names]) => names);
+  assert.equal(new Set(all).size, all.length);
 });
 
 test('funções de formatação', () => {

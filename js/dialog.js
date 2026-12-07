@@ -1,8 +1,8 @@
 // Formulário de jogo: inclusão (via pesquisa IGDB ou manual) e edição.
 import { commit } from './db.js';
-import { $ } from './dom.js';
+import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, getIgdbResult, loadIgdbFilters, normalizedPlatform, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
+import { clearIgdbResults, formPlatformGroups, getIgdbResult, loadIgdbFilters, platformChoice, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
 import { palettes } from './model.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -12,22 +12,20 @@ let selectedIgdbGame = null;
 
 const heading = (text) => `${text}<span class="heading-dot" aria-hidden="true">.</span>`;
 
-// Seleciona a plataforma no formulário, criando a opção se ela não estiver na lista fixa
-// (ex.: "Super Nintendo" vindo da IGDB); sem isso o campo obrigatório ficava vazio na edição.
-// Só uma opção extra existe por vez: a anterior é removida para a lista não crescer a cada uso.
-function setPlatformValue(platform) {
+// Monta o select de plataforma: consoles por geração, PC e Outro. As plataformas do jogo escolhido na IGDB
+// (quando são várias) vêm primeiro, num grupo próprio. Uma plataforma fora da lista (ex.: um nome antigo
+// ou raro vindo da IGDB) entra em "Outras", para o campo obrigatório não ficar vazio na edição.
+function renderPlatformSelect(value = '', gamePlatforms = []) {
+  const groups = formPlatformGroups();
+  const known = new Set([...gamePlatforms, ...groups.flatMap(([, names]) => names)]);
+  if (value && !known.has(value)) groups[groups.length - 1] = ['Outras', [value, ...groups[groups.length - 1][1]]];
+  if (gamePlatforms.length > 1) groups.unshift(['Plataformas deste jogo', gamePlatforms]);
+  const options = (names) => names.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
   const select = $('#game-platform');
-  select.querySelectorAll('option[data-extra]').forEach((option) => {
-    if (option.value !== platform) option.remove();
-  });
-  if (platform && ![...select.options].some((option) => option.value === platform)) {
-    const option = document.createElement('option');
-    option.value = platform;
-    option.textContent = platform;
-    option.dataset.extra = '';
-    select.append(option);
-  }
-  select.value = platform;
+  const placeholder = gamePlatforms.length > 1 && !value ? 'Escolha a plataforma deste jogo…' : 'Selecione...';
+  select.innerHTML = `<option value="">${placeholder}</option>`
+    + groups.map(([label, names]) => `<optgroup label="${esc(label)}">${options(names)}</optgroup>`).join('');
+  select.value = value;
 }
 
 // Esconde a pesquisa IGDB e mostra os campos do formulário.
@@ -53,7 +51,7 @@ export function openDialog(game = null, wishlist = false) {
 
   $('#game-id').value = game?.id || '';
   $('#game-title').value = game?.title || '';
-  setPlatformValue(game?.platform || '');
+  renderPlatformSelect(game?.platform || '');
   $('#game-genre').value = game?.genre || '';
   $('#game-status').value = game?.status || 'Quero jogar';
   $('#game-rating').value = game?.rating ?? '';
@@ -84,13 +82,16 @@ export function selectIgdbGame(index) {
   selectedIgdbGame = source;
   $('#game-title').value = source.name || '';
   $('#game-genre').value = joinWithinLimit(source.genres || [], 200);
-  setPlatformValue(normalizedPlatform(source.platforms || [], selectedFilterPlatform()));
+  const platform = platformChoice(source.platforms || [], selectedFilterPlatform());
+  renderPlatformSelect(platform.value, platform.options);
   $('#game-status').value = 'Quero jogar';
   $('#game-rating').value = '';
   $('#game-price').value = '';
   $('#game-date').value = todayLocal();
   $('#game-notes').value = source.summary ? `Resumo IGDB: ${source.summary}`.slice(0, 500) : '';
   showManualFields();
+  // Jogo em várias plataformas e sem filtro na pesquisa: a pessoa escolhe a sua.
+  if (!platform.value && platform.options.length > 1) $('#game-platform').focus();
 }
 
 function readForm(old) {
