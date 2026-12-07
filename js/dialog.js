@@ -41,8 +41,10 @@ export function showManualFields() {
 }
 
 // options.searchCover: já abre buscando a capa (usado pela lista de jogos sem capa clara).
+// options.purchase: "Comprei!" de um desejo; o formulário registra a compra e leva o jogo para a coleção.
 export function openDialog(game = null, wishlist = false, options = {}) {
   const editing = Boolean(game);
+  const purchase = Boolean(options.purchase && game?.wishlist);
   $('#game-form').reset();
   clearIgdbResults();
   selectedIgdbGame = game?.igdbId || game?.coverImage ? { id: game.igdbId, coverImage: game.coverImage } : null;
@@ -64,12 +66,18 @@ export function openDialog(game = null, wishlist = false, options = {}) {
   $('#game-price').value = game?.price ?? '';
   $('#game-date').value = game?.date || todayLocal();
   $('#game-notes').value = game?.notes || '';
-  $('#game-wishlist').checked = game?.wishlist ?? wishlist;
+  $('#game-wishlist').checked = purchase ? false : game?.wishlist ?? wishlist;
   $('#game-digital').checked = game?.digital ?? false;
+  // Um jogo que você já tem (ou que acabou de comprar) não volta para a lista de desejos.
+  $('#game-wishlist').closest('label').classList.toggle('hidden', (editing && !game.wishlist) || purchase);
+  if (purchase) {
+    $('#game-date').value = todayLocal();
+    $('#game-price').value = '';
+  }
 
-  $('#dialog-title').innerHTML = heading(editing ? 'Editar jogo' : 'Adicionar jogo');
-  $('#dialog-eyebrow').textContent = editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
-  $('#submit-label').textContent = editing ? 'Salvar alterações' : 'Adicionar à coleção';
+  $('#dialog-title').innerHTML = heading(purchase ? 'Registrar compra' : editing ? 'Editar jogo' : 'Adicionar jogo');
+  $('#dialog-eyebrow').textContent = purchase ? 'SAIU DA LISTA DE DESEJOS' : editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
+  $('#submit-label').textContent = purchase ? 'Mover para a coleção' : editing ? 'Salvar alterações' : 'Adicionar à coleção';
   hideDuplicateWarning();
   renderCover();
   $('#game-dialog').showModal();
@@ -77,7 +85,7 @@ export function openDialog(game = null, wishlist = false, options = {}) {
     populateIgdbFilters();
     loadIgdbFilters();
   }
-  setTimeout(() => (editing ? $('#game-title') : $('#igdb-search-input')).focus(), 50);
+  setTimeout(() => (purchase ? $('#game-price') : editing ? $('#game-title') : $('#igdb-search-input')).focus(), 50);
   if (editing && options.searchCover) searchCover();
 }
 
@@ -197,7 +205,8 @@ function readForm(old) {
     notes: $('#game-notes').value.trim(),
     wishlist: $('#game-wishlist').checked,
     digital: $('#game-digital').checked,
-    addedAt: old?.addedAt || Date.now(),
+    // Ao sair da lista de desejos, o jogo conta como adicionado à coleção agora (aparece nos recentes).
+    addedAt: old && !(old.wishlist && !$('#game-wishlist').checked) ? old.addedAt || Date.now() : Date.now(),
     updatedAt: Date.now(),
     cover: old?.cover ?? Math.floor(Math.random() * palettes.length),
     igdbId: selectedIgdbGame?.id || null,
@@ -244,5 +253,6 @@ export async function submitGameForm(event) {
   }, { changed: [game.id] });
   if (!saved) return;
   closeDialog();
-  notify(old ? 'Jogo atualizado com sucesso.' : 'Jogo adicionado à coleção.');
+  if (old?.wishlist && !game.wishlist) notify(`“${game.title}” agora está na sua coleção.`);
+  else notify(old ? 'Jogo atualizado com sucesso.' : game.wishlist ? 'Jogo adicionado à lista de desejos.' : 'Jogo adicionado à coleção.');
 }

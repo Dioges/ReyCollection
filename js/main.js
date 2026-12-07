@@ -16,15 +16,6 @@ function setSidebarOpen(open) {
   $('#sidebar-scrim').classList.toggle('show', open);
 }
 
-function toggleWishlist(game) {
-  const wishlist = !game.wishlist;
-  commit(() => {
-    state.games = state.games.map((g) => (g.id === game.id ? { ...g, wishlist, updatedAt: Date.now() } : g));
-  }, { changed: [game.id] }).then((ok) => notify(ok
-    ? (wishlist ? 'Adicionado à lista de desejos.' : 'Removido da lista de desejos.')
-    : 'Não foi possível salvar; a alteração foi desfeita.'));
-}
-
 // Devolve um jogo excluído à mesma posição da lista (botão Desfazer do aviso).
 function restoreGame(game, index) {
   if (state.games.some((g) => g.id === game.id)) return;
@@ -55,7 +46,8 @@ function handleGameAction(button) {
   const game = state.games.find((g) => g.id === button.dataset.id);
   if (!game) return;
   if (button.dataset.action === 'edit') openDialog(game);
-  if (button.dataset.action === 'wishlist') toggleWishlist(game);
+  // Comprei!: abre o formulário para registrar a compra (data e valor); o jogo só muda ao salvar.
+  if (button.dataset.action === 'bought' && game.wishlist) openDialog(game, false, { purchase: true });
   if (button.dataset.action === 'delete') deleteGame(game);
 }
 
