@@ -78,3 +78,9 @@ body.dark .selection-bar{background:#262c35;border:1px solid #3a404a}
 .media-split{height:8px;border-radius:5px;background:#c7b4f3;overflow:hidden}
 .media-split i{display:block;height:100%;background:#8dbf9b}
 .swatch{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:#8dbf9b}.swatch.digital{background:#c7b4f3}
+/* Rodapé com folga até o fim da página (e acima da barra de gestos do celular, no app instalado) */
+.footer{height:auto;min-height:45px;padding-top:14px;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+/* Barra de filtros com cinco selects: no computador, a busca fica numa linha e os filtros dividem a de baixo;
+   no celular, plataforma/gênero, status/mídia e a ordenação na terceira linha, com os botões à direita. */
+@media(min-width:561px){.toolbar{flex-wrap:wrap}.search-box{flex-basis:100%}.toolbar-controls{width:100%}.toolbar-controls{flex-wrap:wrap}.toolbar-controls select{flex:1 1 150px;min-width:0}.view-toggle{flex:none;height:38px}}
+@media(max-width:560px){#sort-select{grid-column:1/3}}

@@ -16,6 +16,8 @@ const SHELL = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/icon-monochrome-512.png',
   '/fonts/dm-sans-latin.woff2',
   '/fonts/dm-sans-latin-ext.woff2',
   '/fonts/manrope-latin.woff2',

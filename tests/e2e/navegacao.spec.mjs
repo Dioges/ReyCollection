@@ -1,5 +1,5 @@
 // Telas, filtros e tema.
-import { expect, openApp, test, titles } from './helpers.mjs';
+import { expect, game, openApp, test, titles } from './helpers.mjs';
 
 test('as três telas abrem e o endereço acompanha a tela', async ({ page }) => {
   await openApp(page, 'inicio');
@@ -50,4 +50,19 @@ test('as fontes vêm do próprio site, sem o Google Fonts', async ({ page }) => 
   const loaded = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
   expect(new Set(loaded)).toEqual(new Set(['DM Sans', 'Manrope']));
   expect(external).toEqual([]);
+});
+
+test('filtro por mídia: só físicos ou só digitais', async ({ page }) => {
+  await openApp(page, 'colecao', { games: [
+    game('a', 'Bloodborne', 'PlayStation 4'),
+    game('b', 'Hades', 'Nintendo Switch', { digital: true }),
+    game('c', 'Halo', 'Xbox'),
+  ] });
+  const sorted = async () => (await titles(page)).sort();
+  expect(await sorted()).toEqual(['Bloodborne', 'Hades', 'Halo']);
+  await page.selectOption('#media-filter', 'digital');
+  expect(await sorted()).toEqual(['Hades']);
+  await page.selectOption('#media-filter', 'fisico');
+  expect(await sorted()).toEqual(['Bloodborne', 'Halo']);
+  await expect(page.locator('#collection-count')).toHaveText('2');
 });

@@ -239,6 +239,8 @@ export function visibleGames() {
   if (state.activePlatform) result = result.filter((g) => g.platform === state.activePlatform);
   if (genreFilter) result = result.filter((g) => splitGenres(g.genre).some((name) => lower(name) === genreFilter));
   if (status) result = result.filter((g) => g.status === status);
+  const media = $('#media-filter').value;
+  if (media) result = result.filter((g) => Boolean(g.digital) === (media === 'digital'));
   if (query) result = result.filter((g) => lower(`${g.title} ${g.platform} ${g.genre} ${g.notes || ''}`).includes(query));
   return result.sort(SORTERS[$('#sort-select').value] || newestFirst);
 }

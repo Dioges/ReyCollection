@@ -176,7 +176,7 @@ function bindEvents() {
   });
   $('#search-input').addEventListener('input', renderCollection);
   $('#collection-platform-filter').addEventListener('change', (event) => setActivePlatform(event.target.value));
-  ['#collection-genre-filter', '#status-filter', '#sort-select']
+  ['#collection-genre-filter', '#status-filter', '#media-filter', '#sort-select']
     .forEach((selector) => $(selector).addEventListener('change', renderCollection));
 
   // Ao voltar para a aba, busca alterações feitas em outro dispositivo.
