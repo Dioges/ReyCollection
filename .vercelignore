@@ -1,0 +1,8 @@
+# Lista do que é publicado: tudo fica de fora, exceto os arquivos do site.
+# Ao criar um arquivo que o navegador precise carregar, inclua-o aqui.
+/*
+!index.html
+!styles.css
+!supabase-config.js
+!js/
+!vercel.json

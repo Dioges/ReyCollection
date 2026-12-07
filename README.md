@@ -1,6 +1,6 @@
 # Rey Collection
 
-Aplicação web para organizar uma coleção pessoal de jogos. A interface é estática e pode ser hospedada no GitHub Pages. Os jogos são gravados no Supabase; não dependem do armazenamento local do navegador.
+Aplicação web para organizar uma coleção pessoal de jogos. A interface é estática e é publicada no Vercel. Os jogos são gravados no Supabase; não dependem do armazenamento local do navegador.
 
 ## Recursos
 
@@ -18,7 +18,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 2. No SQL Editor do projeto, execute o conteúdo de `supabase/schema.sql` para criar a tabela e as políticas de segurança.
 3. Em **Authentication > Sign In / Providers**, habilite **Allow anonymous sign-ins** e configure os provedores Google e/ou Apple. A aplicação usa uma sessão anônima até a pessoa vincular uma conta.
 4. Em **Project Settings > API**, copie a URL do projeto e a chave **publishable** (ou a chave legada `anon`). Preencha esses valores em `supabase-config.js`.
-5. Em **Authentication > URL Configuration**, defina a URL do GitHub Pages como **Site URL** e adicione a URL publicada à lista de redirecionamentos permitidos. Para este projeto, use `https://dioges.github.io/ReyCollection/`. Adicione também `http://127.0.0.1:3000/` para desenvolvimento local.
+5. Em **Authentication > URL Configuration**, defina o endereço do site no Vercel (o domínio de produção, ex.: `https://SEU-PROJETO.vercel.app/`) como **Site URL** e adicione-o à lista de redirecionamentos permitidos. Adicione também `http://127.0.0.1:3000/` para desenvolvimento local. Para testar login em deploys de pré-visualização, inclua o padrão dos endereços de preview do Vercel na mesma lista.
 6. Ative o vínculo manual de identidades em **Authentication > Settings** para que uma coleção anônima possa ser associada a uma conta Google ou Apple.
 
 A chave publishable/anon pode ficar no código do site. Nunca coloque uma chave `service_role` nesse arquivo. O acesso aos jogos é restringido pelas políticas RLS da tabela.
@@ -29,11 +29,15 @@ Com uma conta conectada, a mesma janela mostra a conta e o botão **Sair da cont
 
 Para configurar o Google, crie um cliente OAuth do tipo Web no Google Auth Platform e cadastre o ID e o segredo do cliente em **Authentication > Sign In / Providers > Google** no Supabase. Use `https://ckdionqrxycnxobbshmj.supabase.co/auth/v1/callback` como URI de redirecionamento autorizado no Google. Para a Apple, configure o provedor em **Authentication > Sign In / Providers > Apple** com um Services ID, Team ID, Key ID e a chave privada `.p8` da conta Apple Developer; use o mesmo callback como Return URL do Services ID. O segredo OAuth da Apple precisa ser renovado a cada seis meses; mantenha um lembrete para essa rotação.
 
-## Publicar no GitHub Pages
+## Publicar no Vercel
 
-Depois de configurar `supabase-config.js`, envie os arquivos do projeto ao GitHub. No repositório, abra **Settings > Pages**, selecione a branch publicada e a pasta raiz (`/`). O GitHub Pages publica os arquivos estáticos; não execute `server.mjs` no Pages.
+O site é estático: não há etapa de build. Importe o repositório no [Vercel](https://vercel.com/new) com o preset **Other**, sem comando de build e com a raiz do repositório como diretório de saída. Cada push na branch de produção publica o site; as outras branches geram endereços de pré-visualização.
 
-Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site, exporte um backup no site antigo e importe-o no Pages.
+- `vercel.json` define os cabeçalhos de segurança (CSP, `X-Frame-Options` etc.). A CSP libera só o projeto Supabase deste app; se trocar de projeto, atualize o endereço em `connect-src`.
+- `.vercelignore` funciona como lista de permissão: só `index.html`, `styles.css`, `supabase-config.js` e `js/` são publicados. Um arquivo novo que o navegador precise carregar (imagem, ícone, outro CSS) deve ser incluído lá, ou o site receberá 404.
+- Não execute `server.mjs` no Vercel; ele serve só para desenvolvimento local.
+
+Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site (como o antigo GitHub Pages), exporte um backup no site antigo e importe-o no novo.
 
 ## Habilitar pesquisa IGDB
 
