@@ -25,6 +25,8 @@ A chave publishable/anon pode ficar no código do site. Nunca coloque uma chave 
 
 Cada navegador recebe uma sessão anônima persistida. Use **Salvar coleção** no menu lateral para vincular essa coleção ao Google ou à Apple e recuperá-la em outros dispositivos. Se já possuir uma conta, use a opção de entrar: os jogos locais e os da conta serão combinados por identificador.
 
+Com uma conta conectada, a mesma janela mostra a conta e o botão **Sair da conta**. Sair encerra a sessão apenas naquele dispositivo e recarrega a página, que começa uma sessão anônima nova com a coleção vazia; a coleção continua salva na conta. Sessões anônimas não têm a opção de sair, porque a coleção ficaria inacessível.
+
 Para configurar o Google, crie um cliente OAuth do tipo Web no Google Auth Platform e cadastre o ID e o segredo do cliente em **Authentication > Sign In / Providers > Google** no Supabase. Use `https://ckdionqrxycnxobbshmj.supabase.co/auth/v1/callback` como URI de redirecionamento autorizado no Google. Para a Apple, configure o provedor em **Authentication > Sign In / Providers > Apple** com um Services ID, Team ID, Key ID e a chave privada `.p8` da conta Apple Developer; use o mesmo callback como Return URL do Services ID. O segredo OAuth da Apple precisa ser renovado a cada seis meses; mantenha um lembrete para essa rotação.
 
 ## Publicar no GitHub Pages

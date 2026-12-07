@@ -1,6 +1,6 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
 import { exportBackup, importBackup } from './backup.js';
-import { authenticate, commit, databaseError, initializeDatabase } from './db.js';
+import { authenticate, commit, databaseError, initializeDatabase, signOut } from './db.js';
 import { closeDialog, openDialog, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
@@ -113,6 +113,9 @@ function bindEvents() {
   });
   $('#account-dialog-close').addEventListener('click', () => $('#account-dialog').close());
   $$('#account-dialog [data-auth-action]').forEach((button) => button.addEventListener('click', () => authenticate(button.dataset.provider, button.dataset.authAction)));
+  $('#sign-out-button').addEventListener('click', () => {
+    if (confirm('Sair da conta neste dispositivo? Sua coleção continua salva na conta, e este navegador começará uma coleção nova.')) signOut();
+  });
 
   document.addEventListener('click', handleClick);
   document.addEventListener('keydown', handleKeydown);

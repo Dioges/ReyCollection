@@ -6,6 +6,7 @@ import { state } from './state.js';
 
 const LEGACY_STORAGE_KEY = 'rey-collection-v1';
 const PENDING_AUTH_KEY = 'rey-auth-pending-games';
+const AUTH_STORAGE_KEY = 'rey-collection-auth';
 const MAX_SYNC_ATTEMPTS = 3;
 
 let client = null;
@@ -45,7 +46,7 @@ function createClient() {
   }
   if (!window.supabase?.createClient) throw new Error('Não foi possível carregar o cliente do Supabase. Verifique sua conexão.');
   return window.supabase.createClient(config.url, config.anonKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'rey-collection-auth' },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_STORAGE_KEY },
   });
 }
 
@@ -99,6 +100,38 @@ function renderAccount() {
   $('#account-name').textContent = anonymous ? 'Salvar coleção' : name;
   $('#account-status').textContent = anonymous ? 'Vincule Google ou Apple' : 'Conta conectada';
   $('#account-avatar').textContent = anonymous ? 'R' : String(name).trim().charAt(0).toLocaleUpperCase('pt-BR') || 'R';
+
+  // Com conta conectada, a janela mostra só a conta e o botão Sair. Vincular ou entrar em outra conta
+  // a partir dela misturaria as coleções. Sem conta, não há Sair: a coleção anônima ficaria inacessível.
+  $('#account-dialog-title').innerHTML = `${anonymous ? 'Acesse sua coleção' : 'Sua conta'}<span class="heading-dot">.</span>`;
+  $('#account-dialog-copy').textContent = anonymous
+    ? 'Vincule sua coleção atual a uma conta para acessá-la em outros dispositivos. Se já possui uma conta, entre nela e seus jogos serão combinados.'
+    : 'Sua coleção está salva nesta conta e pode ser acessada em outros dispositivos. Ao sair, este navegador começa uma coleção nova e vazia.';
+  $('#signed-in-label').textContent = anonymous ? '' : `Conectado como ${user.email || name}`;
+  $('#signed-in-group').classList.toggle('hidden', anonymous);
+  $('#link-group').classList.toggle('hidden', !anonymous);
+  $('#signin-group').classList.toggle('hidden', !anonymous);
+}
+
+// Sai da conta só neste dispositivo e recarrega a página: na volta, initializeDatabase cria uma
+// sessão anônima nova, com a coleção vazia. A coleção continua salva na conta.
+export async function signOut() {
+  const status = $('#account-auth-status');
+  const button = $('#sign-out-button');
+  if (!client) return;
+  button.disabled = true;
+  status.textContent = 'Saindo…';
+  ready = false; // bloqueia novas alterações enquanto sai
+  await saveQueue; // espera a gravação em andamento terminar para não perder alterações
+  // scope "local": encerra só esta sessão; o padrão ("global") desconectaria também os outros dispositivos.
+  const { error } = await client.auth.signOut({ scope: 'local' });
+  if (error) {
+    // Sem rede o servidor não confirma a saída; a sessão local é descartada mesmo assim.
+    console.error('signOut', error);
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  }
+  sessionStorage.removeItem(PENDING_AUTH_KEY);
+  location.reload();
 }
 
 // mode "link": vincula a conta à sessão anônima atual (mantém a coleção).
