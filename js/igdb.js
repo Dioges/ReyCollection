@@ -2,7 +2,7 @@
 // os secrets da Twitch ficam só lá.
 import { databaseError, getDatabaseClient } from './db.js';
 import { $, esc } from './dom.js';
-import { isImageId } from './model.js';
+import { coverUrl, isImageId } from './model.js';
 import { FIRST_GENERATION, GENERATION_LABELS, normalizeName, PLATFORM_GROUPS } from './platforms.js';
 
 // [rótulo em português, tipo na IGDB (genre ou theme), nomes aceitos na IGDB]
@@ -154,7 +154,7 @@ function renderIgdbResults() {
   }
   list.innerHTML = results.map((game, index) => {
     const image = isImageId(game.coverImage)
-      ? `<img src="https://images.igdb.com/igdb/image/upload/t_cover_small/${game.coverImage}.jpg" alt="" loading="lazy">`
+      ? `<img src="${coverUrl(game.coverImage, 't_cover_small')}" alt="" loading="lazy">`
       : '<div class="igdb-result-placeholder" aria-hidden="true">✳</div>';
     const year = game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : '';
     const platforms = (game.platforms || []).join(', ');

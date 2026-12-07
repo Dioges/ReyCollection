@@ -13,6 +13,9 @@ export const palettes = [
 
 const IMAGE_ID = /^[a-zA-Z0-9]+$/;
 export const isImageId = (value) => IMAGE_ID.test(String(value ?? ''));
+// Endereço de uma capa da IGDB. t_cover_big_2x (528×748) fica nítida no cartão em telas de alta densidade;
+// t_cover_small (90×128) serve para miniaturas.
+export const coverUrl = (imageId, size = 't_cover_big_2x') => `https://images.igdb.com/igdb/image/upload/${size}/${imageId}.jpg`;
 
 // Valida e normaliza um jogo vindo do banco, do localStorage antigo ou de um backup importado.
 export function normalizeGame(raw, index = 0) {

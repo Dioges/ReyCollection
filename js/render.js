@@ -2,7 +2,8 @@
 import { $, $$, esc } from './dom.js';
 import { money, shortTitle, slug } from './format.js';
 import { platformIcon, platformTypeLabel } from './icons.js';
-import { isImageId, palettes } from './model.js';
+import { coverUrl, isImageId, palettes } from './model.js';
+import { platformFamily } from './platforms.js';
 import { state } from './state.js';
 
 const VIEW_TITLES = { inicio: 'Visão geral', colecao: 'Minha coleção', wishlist: 'Lista de desejos' };
@@ -42,17 +43,20 @@ export function notify(message, action = null) {
   toastTimer = setTimeout(hide, Math.max(action ? 6000 : 2600, message.length * 60));
 }
 
+// Capa em formato de caixa de jogo: faixa com a plataforma em cima (cor da família, como a lombada) e, abaixo,
+// a capa da IGDB inteira ou, sem ela, uma capa gerada com as cores do jogo e o título.
 function coverMarkup(g) {
   const p = paletteOf(g);
-  const image = isImageId(g.coverImage)
-    ? `<img class="game-cover-image" src="https://images.igdb.com/igdb/image/upload/t_cover_big/${g.coverImage}.jpg" alt="Capa de ${esc(g.title)}" loading="lazy">`
-    : '';
-  return `<div class="game-cover" style="background:linear-gradient(145deg,${p[0]},${p[2]} 75%)">${image}`
-    + `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
-    + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
-    + `<span class="cover-label" aria-hidden="true">${platformIcon(g.platform)}<span>${esc(g.platform)}</span></span>`
+  const face = isImageId(g.coverImage)
+    ? `<img class="game-cover-image" src="${coverUrl(g.coverImage)}" alt="Capa de ${esc(g.title)}" loading="lazy">`
+    : `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
+      + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
+      + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span>`;
+  return `<div class="game-cover family-${platformFamily(g.platform)}">`
+    + `<div class="case-band" aria-hidden="true">${platformIcon(g.platform)}<span>${esc(g.platform)}</span></div>`
+    + `<div class="cover-face" style="background:linear-gradient(145deg,${p[0]},${p[2]} 75%)">${face}`
     + (g.wishlist ? '<span class="wishlist-ribbon" role="img" aria-label="Na lista de desejos">♡</span>' : '')
-    + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span></div>`;
+    + '</div></div>';
 }
 
 function card(g) {
@@ -124,7 +128,8 @@ function renderWishlistPreview() {
 }
 
 function renderHome() {
-  const recent = owned().sort(newestFirst).slice(0, 4);
+  // Cinco, uma linha inteira na tela larga; em telas menores o CSS esconde os que sobram da linha.
+  const recent = owned().sort(newestFirst).slice(0, 5);
   $('#recent-grid').innerHTML = recent.length
     ? recent.map(card).join('')
     : empty('Sua coleção começa aqui', 'Adicione seu primeiro jogo e comece a organizar suas aventuras.', 'Adicionar jogo');

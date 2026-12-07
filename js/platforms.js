@@ -95,3 +95,16 @@ export function platformType(platform) {
   if (generation < 0) return 'outro';
   return generation + FIRST_GENERATION <= 4 ? 'retro' : 'console';
 }
+
+// Família da plataforma, para a cor da faixa no topo do cartão (como a lombada das caixas de jogo).
+// Devolve 'nintendo', 'playstation', 'xbox', 'sega', 'pc' ou 'outro'.
+export function platformFamily(platform) {
+  const name = canonicalPlatform(platform);
+  if (platformType(name) === 'pc') return 'pc';
+  const key = normalizeName(name);
+  if (/playstation|^psp|^psvita/.test(key)) return 'playstation';
+  if (/xbox/.test(key)) return 'xbox';
+  if (/nintendo|switch|gameboy|^wii|famicom|^nes$|^snes$|^n64$|virtualboy|gamecube|^3?ds$/.test(key)) return 'nintendo';
+  if (/sega|megadrive|genesis|mastersystem|saturn|dreamcast|gamegear|megacd/.test(key)) return 'sega';
+  return 'outro';
+}
