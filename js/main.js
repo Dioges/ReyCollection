@@ -76,7 +76,7 @@ function handleClick(event) {
   if ((target = closest(event, '[data-action]'))) return handleGameAction(target);
 
   if (closest(event, '#empty-add')) openDialog(null, state.activeView === 'wishlist');
-  if (closest(event, '#add-game-top') || closest(event, '#add-game-mobile')) openDialog();
+  if (closest(event, '#add-game-top')) openDialog();
   if (closest(event, '#add-wishlist')) openDialog(null, true);
   if (closest(event, '#close-dialog') || closest(event, '#cancel-dialog')) closeDialog();
   if (closest(event, '#export-btn')) exportBackup();

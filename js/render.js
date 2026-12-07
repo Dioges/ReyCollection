@@ -84,7 +84,7 @@ export function renderPlatforms() {
   $('#platform-list').innerHTML = ranking.length
     ? ranking.map(([platform, count]) => `<button class="nav-link platform-link ${state.activePlatform === platform ? 'active' : ''}" data-platform="${esc(platform)}">`
       + `<span class="platform-symbol">${platformBadge(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
-    : '<div style="font-size:10px;color:#737983;padding:8px 12px">Adicione jogos para ver plataformas.</div>';
+    : '<div style="font-size:12px;color:#737983;padding:8px 12px">Adicione jogos para ver plataformas.</div>';
 
   $('#platform-summary').innerHTML = ranking.length
     ? ranking.slice(0, 4).map(([platform, count], i) => {
