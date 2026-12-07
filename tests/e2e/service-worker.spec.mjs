@@ -29,6 +29,12 @@ test('guarda os arquivos do app e abre sem rede', async ({ page, context }) => {
   const cached = await page.evaluate(async () => (await (await caches.open('rey-app-v1')).keys()).map((r) => new URL(r.url).pathname));
   expect(cached).toEqual(expect.arrayContaining(['/', '/index.html', '/styles.css', '/js/main.js', '/fonts/dm-sans-latin.woff2']));
 
+  // Com rede e o service worker no controle (inclusive a biblioteca do Supabase, que ele busca no CDN),
+  // o app continua usando o banco, e não a cópia só para leitura.
+  await page.reload();
+  expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await expect(page.locator('#save-status')).toHaveText(/sincronizada/);
+
   // Sem rede: os arquivos vêm do service worker; o banco não responde e o app usa a cópia salva.
   await context.setOffline(true);
   await page.addInitScript(() => { window.MOCK_OFFLINE = true; });

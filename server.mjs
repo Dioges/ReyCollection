@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 // do Supabase (supabase/functions/igdb), então nenhuma credencial é necessária aqui.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
+// Mesmos cabeçalhos de segurança do Vercel (CSP etc.), para o ambiente local se comportar como o publicado.
+const vercelConfig = JSON.parse(await readFile(path.join(ROOT, 'vercel.json'), 'utf8'));
+const securityHeaders = vercelConfig.routes.find((route) => route.src === '/(.*)')?.headers || {};
 const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.png':'image/png', '.webmanifest':'application/manifest+json' };
 const publicFiles = {
   '/index.html':path.join(ROOT, 'index.html'),
@@ -28,7 +31,7 @@ createServer(async (request, response) => {
   if (!filePath) { response.writeHead(404, { 'Content-Type':'text/plain; charset=utf-8' }).end('Arquivo não encontrado.'); return; }
   try {
     const content = await readFile(filePath);
-    response.writeHead(200, { 'Content-Type':mimeTypes[path.extname(filePath)] || 'application/octet-stream', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-cache' });
+    response.writeHead(200, { ...securityHeaders, 'Content-Type':mimeTypes[path.extname(filePath)] || 'application/octet-stream', 'X-Content-Type-Options':'nosniff', 'Cache-Control':'no-cache' });
     response.end(request.method === 'HEAD' ? undefined : content);
   } catch {
     response.writeHead(404, { 'Content-Type':'text/plain; charset=utf-8' }).end('Arquivo não encontrado.');

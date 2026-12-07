@@ -2,6 +2,7 @@
 // salva no navegador e fica só para leitura; veja js/offline.js).
 // Arquivos do próprio site: rede primeiro (o app atualizado chega na hora) e, sem rede, a cópia guardada.
 // Biblioteca do Supabase no CDN: a URL tem a versão, então a cópia guardada vale até a versão mudar.
+// O service worker busca o CDN com fetch, por isso a CSP do vercel.json libera cdn.jsdelivr.net em connect-src.
 // O banco, a IGDB, as capas e o Analytics não passam pelo cache.
 // Ao incluir um arquivo que o app carrega (módulo, fonte, ícone), acrescente-o em SHELL; um teste confere os módulos.
 const CACHE = 'rey-app-v1';
