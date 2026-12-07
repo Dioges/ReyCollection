@@ -2,8 +2,9 @@
 import { commit } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, formPlatformGroups, getIgdbResult, loadIgdbFilters, platformChoice, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
+import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
 import { palettes } from './model.js';
+import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
 

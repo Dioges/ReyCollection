@@ -80,10 +80,12 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 | `render.js` | Desenho da interface: cards, painéis, filtros, troca de tela e avisos. |
 | `db.js` | Supabase: sessão anônima ou com conta, sincronização e fila de gravação. |
 | `igdb.js` | Pesquisa na IGDB pela Edge Function e filtros de plataforma e gênero. |
+| `platforms.js` | Consoles por geração, nome de cada plataforma no app, escolha da plataforma de um jogo da IGDB e tipo de aparelho. |
+| `icons.js` | Ícones SVG próprios por tipo de aparelho (console, portátil, híbrido, PC etc.). |
 | `dialog.js` | Formulário de inclusão e edição de jogos. |
 | `backup.js` | Exportação e importação do backup em JSON. |
 
-`model.js` e `format.js` não dependem do navegador e podem ser importados diretamente no Node para testes.
+`model.js`, `format.js` e `platforms.js` não dependem do navegador e podem ser importados diretamente no Node para testes.
 
 ## Testes
 

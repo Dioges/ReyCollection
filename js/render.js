@@ -1,21 +1,17 @@
 // Desenho da interface: cards, painéis, filtros da coleção, troca de tela e avisos.
 import { $, $$, esc } from './dom.js';
 import { money, shortTitle, slug } from './format.js';
+import { platformIcon, platformTypeLabel } from './icons.js';
 import { isImageId, palettes } from './model.js';
 import { state } from './state.js';
 
 const VIEW_TITLES = { inicio: 'Visão geral', colecao: 'Minha coleção', wishlist: 'Lista de desejos' };
-const PLATFORM_BADGES = {
-  'PlayStation 5': 'PS5', 'PlayStation 4': 'PS4', 'PlayStation 3': 'PS3', 'Xbox Series X|S': 'X',
-  'Xbox One': 'X1', 'Nintendo Switch': 'NS', PC: 'PC', Outro: '＋',
-};
 const PLATFORM_BAR_COLORS = ['#d7be67', '#8dbf9b', '#b59ad8', '#de9b77'];
 
 const owned = () => state.games.filter((g) => !g.wishlist);
 const wishes = () => state.games.filter((g) => g.wishlist);
 const newestFirst = (a, b) => (b.addedAt || 0) - (a.addedAt || 0);
 const paletteOf = (g) => palettes[(Number(g.cover) || 0) % palettes.length];
-const platformBadge = (platform) => PLATFORM_BADGES[platform] || '•';
 const hasRating = (g) => g.rating !== '' && g.rating != null;
 
 let toastTimer;
@@ -35,7 +31,7 @@ function coverMarkup(g) {
   return `<div class="game-cover" style="background:linear-gradient(145deg,${p[0]},${p[2]} 75%)">${image}`
     + `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
     + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
-    + `<span class="cover-label" aria-hidden="true">${esc(g.platform)}</span>`
+    + `<span class="cover-label" aria-hidden="true">${platformIcon(g.platform)}<span>${esc(g.platform)}</span></span>`
     + (g.wishlist ? '<span class="wishlist-ribbon" role="img" aria-label="Na lista de desejos">♡</span>' : '')
     + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span></div>`;
 }
@@ -83,13 +79,13 @@ export function renderPlatforms() {
 
   $('#platform-list').innerHTML = ranking.length
     ? ranking.map(([platform, count]) => `<button class="nav-link platform-link ${state.activePlatform === platform ? 'active' : ''}" data-platform="${esc(platform)}">`
-      + `<span class="platform-symbol" aria-hidden="true">${platformBadge(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
+      + `<span class="platform-symbol" aria-hidden="true" title="${esc(platformTypeLabel(platform))}">${platformIcon(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
     : '<div style="font-size:12px;color:#737983;padding:8px 12px">Adicione jogos para ver plataformas.</div>';
 
   $('#platform-summary').innerHTML = ranking.length
     ? ranking.slice(0, 4).map(([platform, count], i) => {
       const percent = Math.round((count / list.length) * 100);
-      return `<div class="platform-row"><span class="platform-logo" aria-hidden="true">${platformBadge(platform)}</span><div>`
+      return `<div class="platform-row"><span class="platform-logo" aria-hidden="true" title="${esc(platformTypeLabel(platform))}">${platformIcon(platform)}</span><div>`
         + `<div class="platform-info"><span>${esc(platform)}</span><span>${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>`
         + `<div class="platform-track"><i style="width:${percent}%;background:${PLATFORM_BAR_COLORS[i]}"></i></div></div>`
         + `<span class="platform-count">${percent}%</span></div>`;
@@ -102,7 +98,7 @@ function renderWishlistPreview() {
   $('#wishlist-preview').innerHTML = preview.length
     ? `<div class="wishlist-preview-list">${preview.map((g) => {
       const p = paletteOf(g);
-      return `<div class="wishlist-preview-item"><div class="wish-thumb" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]},${p[2]})">${esc(platformBadge(g.platform))}</div>`
+      return `<div class="wishlist-preview-item"><div class="wish-thumb" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]},${p[2]})">${platformIcon(g.platform)}</div>`
         + `<div class="wish-text"><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></div><span class="wish-heart" aria-hidden="true">♡</span></div>`;
     }).join('')}</div>`
     : '<div class="wishlist-empty">Ainda não há jogos na sua lista. Adicione o próximo que você quer jogar.</div>';
@@ -167,7 +163,7 @@ export function renderCollection() {
   $('#collection-count-label').textContent = visible.length === 1 ? 'jogo exibido' : 'jogos exibidos';
   const chips = [['Todos', ''], ...ownedPlatforms().map((p) => [p, p])];
   $('#filter-chips').innerHTML = chips
-    .map(([label, platform]) => `<button class="filter-chip ${state.activePlatform === platform ? 'active' : ''}" data-chip="${esc(platform)}">${esc(label)}</button>`)
+    .map(([label, platform]) => `<button class="filter-chip ${state.activePlatform === platform ? 'active' : ''}" data-chip="${esc(platform)}">${platform ? platformIcon(platform) : ''}${esc(label)}</button>`)
     .join('');
   const grid = $('#collection-grid');
   grid.classList.toggle('list-view', state.listView);

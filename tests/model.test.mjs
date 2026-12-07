@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
-import { canonicalPlatform, formPlatformGroups, platformChoice } from '../js/igdb.js';
+import { canonicalPlatform, formPlatformGroups, platformChoice, platformType } from '../js/platforms.js';
+import { platformIcon } from '../js/icons.js';
 import { applyLocalChanges, captureGames, mergeByNewest, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
@@ -95,6 +96,24 @@ test('formPlatformGroups lista Switch 2 e começa pela geração mais nova', () 
   assert.deepEqual(groups.at(-1), ['Outras', ['PC', 'Outro']]);
   const all = groups.flatMap(([, names]) => names);
   assert.equal(new Set(all).size, all.length);
+});
+
+test('platformType classifica o aparelho para escolher o ícone', () => {
+  const cases = {
+    'PlayStation 5': 'console', 'Xbox Series X|S': 'console', 'Nintendo GameCube': 'console',
+    'Super Nintendo Entertainment System': 'retro', 'Sega Mega Drive/Genesis': 'retro',
+    'Game Boy': 'portatil', 'PlayStation Vita': 'portatil-horizontal', 'Nintendo 3DS': 'duas-telas',
+    'Nintendo Switch': 'hibrido', 'Nintendo Switch 2': 'hibrido',
+    PC: 'pc', 'PC (Microsoft Windows)': 'pc', Mac: 'pc', iOS: 'celular', Outro: 'outro', Arcade: 'outro', '': 'outro',
+  };
+  for (const [platform, type] of Object.entries(cases)) assert.equal(platformType(platform), type, platform);
+});
+
+test('platformIcon gera um SVG decorativo para qualquer plataforma', () => {
+  const svg = platformIcon('Nintendo Switch 2', 'extra');
+  assert.match(svg, /^<svg class="platform-icon extra" data-type="hibrido"/);
+  assert.match(svg, /aria-hidden="true"/);
+  assert.match(platformIcon('Plataforma desconhecida'), /data-type="outro"/);
 });
 
 test('funções de formatação', () => {
