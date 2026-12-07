@@ -11,16 +11,17 @@ const mimeTypes = { '.html':'text/html; charset=utf-8', '.css':'text/css; charse
 const publicFiles = {
   '/index.html':path.join(ROOT, 'index.html'),
   '/styles.css':path.join(ROOT, 'styles.css'),
-  '/app.js':path.join(ROOT, 'app.js'),
   '/supabase-config.js':path.join(ROOT, 'supabase-config.js')
 };
+// Módulos do app: só js/<nome>.js (letras minúsculas e hífen), sem subpastas nem "..".
+const resolveFile = (pathname) => publicFiles[pathname] || (/^\/js\/[a-z-]+\.js$/.test(pathname) ? path.join(ROOT, pathname) : undefined);
 
 createServer(async (request, response) => {
   if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405, { 'Allow':'GET, HEAD' }).end(); return; }
   let pathname;
   try { pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname); }
   catch { response.writeHead(400, { 'Content-Type':'text/plain; charset=utf-8' }).end('Caminho inválido.'); return; }
-  const filePath = publicFiles[pathname === '/' ? '/index.html' : pathname];
+  const filePath = resolveFile(pathname === '/' ? '/index.html' : pathname);
   if (!filePath) { response.writeHead(404, { 'Content-Type':'text/plain; charset=utf-8' }).end('Arquivo não encontrado.'); return; }
   try {
     const content = await readFile(filePath);

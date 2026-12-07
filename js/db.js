@@ -1,0 +1,238 @@
+// Persistência no Supabase: sessão (anônima ou com conta), sincronização e fila de gravação.
+import { $, $$ } from './dom.js';
+import { applyLocalChanges, captureGames, mergeByNewest, normalizeGames, revertOperation } from './model.js';
+import { notify, render } from './render.js';
+import { state } from './state.js';
+
+const LEGACY_STORAGE_KEY = 'rey-collection-v1';
+const PENDING_AUTH_KEY = 'rey-auth-pending-games';
+const MAX_SYNC_ATTEMPTS = 3;
+
+let client = null;
+let ready = false;
+let user = null;
+let saveQueue = Promise.resolve();
+// Controle de sincronização: versão remota lida por último e alterações locais ainda não confirmadas.
+let remoteVersion = null;
+let replaceAll = false;
+const changedIds = new Set();
+const deletedIds = new Set();
+
+export const getDatabaseClient = () => client;
+
+export function databaseError(error) {
+  if (error?.code === '23514') return 'A coleção passou do limite permitido (5.000 jogos).';
+  return error?.message || 'Não foi possível conectar ao banco de dados.';
+}
+
+function readStoredArray(storage, key) {
+  try {
+    const raw = storage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Armazenamento indisponível ou conteúdo corrompido: tratado como vazio.
+  }
+  return null;
+}
+
+function createClient() {
+  const config = window.REY_SUPABASE_CONFIG;
+  if (!config?.url || !config?.anonKey || config.url.includes('SEU-PROJETO') || config.anonKey.includes('SUA_CHAVE')) {
+    throw new Error('Configure URL e chave publicável do Supabase em supabase-config.js.');
+  }
+  if (!window.supabase?.createClient) throw new Error('Não foi possível carregar o cliente do Supabase. Verifique sua conexão.');
+  return window.supabase.createClient(config.url, config.anonKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'rey-collection-auth' },
+  });
+}
+
+async function getOrCreateSession() {
+  const { data: { session }, error } = await client.auth.getSession();
+  if (error) throw error;
+  if (session) return session;
+  const result = await client.auth.signInAnonymously();
+  if (result.error) throw new Error(`Não foi possível iniciar a sessão anônima. Ative o acesso anônimo no Supabase. ${result.error.message}`);
+  return result.data.session;
+}
+
+// Conecta, carrega a coleção e resolve três casos de origem dos dados:
+// volta de um login (jogos guardados antes do redirecionamento), conta existente ou migração do localStorage antigo.
+export async function initializeDatabase() {
+  client = createClient();
+  const session = await getOrCreateSession();
+  user = session.user;
+  const row = await fetchRemote(user.id);
+  remoteVersion = row?.updated_at ?? null;
+  const accountGames = normalizeGames(row?.games);
+  const pendingGames = readStoredArray(sessionStorage, PENDING_AUTH_KEY);
+
+  if (pendingGames) {
+    const localGames = normalizeGames(pendingGames);
+    state.games = mergeByNewest(localGames, accountGames);
+    localGames.forEach((g) => changedIds.add(g.id));
+    await syncNow();
+    sessionStorage.removeItem(PENDING_AUTH_KEY);
+  } else if (row) {
+    state.games = accountGames;
+  } else {
+    const legacy = readStoredArray(localStorage, LEGACY_STORAGE_KEY);
+    state.games = normalizeGames(legacy);
+    if (state.games.length) {
+      state.games.forEach((g) => changedIds.add(g.id));
+      await syncNow();
+    }
+    if (legacy !== null) localStorage.removeItem(LEGACY_STORAGE_KEY);
+  }
+
+  ready = true;
+  renderAccount();
+  $('#save-status').textContent = '● Coleção sincronizada com o banco';
+}
+
+function renderAccount() {
+  const anonymous = !user || user.is_anonymous === true;
+  const meta = user?.user_metadata || {};
+  const name = meta.full_name || meta.name || user?.email || 'Conta conectada';
+  $('#account-name').textContent = anonymous ? 'Salvar coleção' : name;
+  $('#account-status').textContent = anonymous ? 'Vincule Google ou Apple' : 'Conta conectada';
+  $('#account-avatar').textContent = anonymous ? 'R' : String(name).trim().charAt(0).toLocaleUpperCase('pt-BR') || 'R';
+}
+
+// mode "link": vincula a conta à sessão anônima atual (mantém a coleção).
+// Outro mode: entra numa conta existente; os jogos locais são guardados e combinados na volta.
+export async function authenticate(provider, mode) {
+  const status = $('#account-auth-status');
+  if (!client) {
+    status.textContent = 'O banco ainda não está conectado. Atualize a página e tente novamente.';
+    return;
+  }
+  const buttons = $$('#account-dialog [data-auth-action]');
+  buttons.forEach((button) => { button.disabled = true; });
+  status.textContent = 'Redirecionando para autenticação…';
+  try {
+    const options = { redirectTo: `${location.origin}${location.pathname}` };
+    if (mode === 'link') {
+      const { error } = await client.auth.linkIdentity({ provider, options });
+      if (error) throw error;
+    } else {
+      sessionStorage.setItem(PENDING_AUTH_KEY, JSON.stringify(state.games));
+      const { error } = await client.auth.signInWithOAuth({ provider, options });
+      if (error) throw error;
+    }
+  } catch (error) {
+    status.textContent = databaseError(error);
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+async function fetchRemote(userId) {
+  const { data, error } = await client.from('collections').select('games,updated_at').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Grava apenas se o banco ainda estiver na versão lida por último; devolve false em caso de conflito.
+async function writeRemote(userId, list) {
+  const updated_at = new Date().toISOString();
+  const table = client.from('collections');
+  const query = remoteVersion === null
+    ? table.insert({ user_id: userId, games: list, updated_at })
+    : table.update({ games: list, updated_at }).eq('user_id', userId).eq('updated_at', remoteVersion);
+  const { data, error } = await query.select('updated_at');
+  if (error) {
+    if (error.code === '23505') return false; // outra aba/dispositivo criou a linha antes
+    throw error;
+  }
+  if (!data?.length) return false;
+  remoteVersion = data[0].updated_at;
+  return true;
+}
+
+async function syncNow() {
+  const { data } = await client.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) throw new Error('Sua sessão expirou. Recarregue a aplicação para reconectar.');
+  for (let attempt = 0; attempt < MAX_SYNC_ATTEMPTS; attempt++) {
+    const changed = new Set(changedIds);
+    const deleted = new Set(deletedIds);
+    const forceReplace = replaceAll;
+    const snapshot = JSON.parse(JSON.stringify(state.games));
+    if (await writeRemote(userId, snapshot)) {
+      changed.forEach((id) => changedIds.delete(id));
+      deleted.forEach((id) => deletedIds.delete(id));
+      if (forceReplace) replaceAll = false;
+      return;
+    }
+    // Conflito: outro dispositivo gravou antes. Relê o banco e reaplica as alterações locais pendentes.
+    const row = await fetchRemote(userId);
+    remoteVersion = row?.updated_at ?? null;
+    if (!forceReplace) {
+      state.games = applyLocalChanges(normalizeGames(row?.games), state.games, changedIds, deletedIds);
+      if (ready) {
+        render();
+        notify('A coleção foi alterada em outro dispositivo; as mudanças foram combinadas.');
+      }
+    }
+  }
+  throw new Error('A coleção está sendo alterada em outro dispositivo. Tente novamente.');
+}
+
+// Enfileira uma gravação. O rollback roda dentro da fila, antes da próxima gravação começar,
+// para que ela não envie ao banco uma alteração que já falhou.
+function save(rollback) {
+  if (!ready || !client) {
+    $('#save-status').textContent = 'Banco indisponível; alterações não foram sincronizadas';
+    rollback?.();
+    return Promise.resolve(false);
+  }
+  const pending = saveQueue.then(() => syncNow().catch((error) => {
+    rollback?.();
+    throw error;
+  }));
+  saveQueue = pending.catch(() => {});
+  return pending.then(
+    () => {
+      $('#save-status').textContent = '● Coleção salva no banco';
+      return true;
+    },
+    (error) => {
+      $('#save-status').textContent = `Falha ao salvar: ${databaseError(error)}`;
+      return false;
+    },
+  );
+}
+
+// Aplica uma alteração (mutate deve reatribuir state.games), mostra na tela e grava.
+// Se a gravação falhar, desfaz só os jogos desta operação, preservando alterações feitas depois dela.
+export async function commit(mutate, { changed = [], deleted = [], replace = false } = {}) {
+  const ids = [...new Set([...changed, ...deleted])];
+  const previous = state.games;
+  const before = captureGames(state.games, ids);
+  mutate();
+  const after = captureGames(state.games, ids);
+  changed.forEach((id) => changedIds.add(id));
+  deleted.forEach((id) => deletedIds.add(id));
+  if (replace) replaceAll = true;
+  render();
+
+  const rollback = () => {
+    if (replace) {
+      state.games = previous;
+      replaceAll = false;
+      return;
+    }
+    const result = revertOperation(state.games, before, after);
+    state.games = result.games;
+    result.reverted.forEach((id) => {
+      changedIds.delete(id);
+      deletedIds.delete(id);
+    });
+  };
+
+  if (await save(rollback)) return true;
+  render();
+  return false;
+}

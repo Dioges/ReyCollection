@@ -1,0 +1,200 @@
+// Desenho da interface: cards, painéis, filtros da coleção, troca de tela e avisos.
+import { $, $$, esc } from './dom.js';
+import { money, shortTitle, slug } from './format.js';
+import { isImageId, palettes } from './model.js';
+import { state } from './state.js';
+
+const VIEW_TITLES = { inicio: 'Visão geral', colecao: 'Minha coleção', wishlist: 'Lista de desejos' };
+const PLATFORM_BADGES = {
+  'PlayStation 5': 'PS5', 'PlayStation 4': 'PS4', 'PlayStation 3': 'PS3', 'Xbox Series X|S': 'X',
+  'Xbox One': 'X1', 'Nintendo Switch': 'NS', PC: 'PC', Outro: '＋',
+};
+const PLATFORM_BAR_COLORS = ['#d7be67', '#8dbf9b', '#b59ad8', '#de9b77'];
+
+const owned = () => state.games.filter((g) => !g.wishlist);
+const wishes = () => state.games.filter((g) => g.wishlist);
+const newestFirst = (a, b) => (b.addedAt || 0) - (a.addedAt || 0);
+const paletteOf = (g) => palettes[(Number(g.cover) || 0) % palettes.length];
+const platformBadge = (platform) => PLATFORM_BADGES[platform] || '•';
+const hasRating = (g) => g.rating !== '' && g.rating != null;
+
+let toastTimer;
+export function notify(message) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+function coverMarkup(g) {
+  const p = paletteOf(g);
+  const image = isImageId(g.coverImage)
+    ? `<img class="game-cover-image" src="https://images.igdb.com/igdb/image/upload/t_cover_big/${g.coverImage}.jpg" alt="Capa de ${esc(g.title)}" loading="lazy">`
+    : '';
+  return `<div class="game-cover" style="background:linear-gradient(145deg,${p[0]},${p[2]} 75%)">${image}`
+    + `<div class="cover-art" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
+    + `<span class="art-ghost">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb"></i><i class="art-line"></i></div>`
+    + `<span class="cover-label">${esc(g.platform)}</span>`
+    + (g.wishlist ? '<span class="wishlist-ribbon">♡</span>' : '')
+    + `<span class="cover-title">${esc(shortTitle(g.title))}</span></div>`;
+}
+
+function card(g) {
+  const id = esc(g.id);
+  const rating = hasRating(g) ? `<span>★</span> ${esc(g.rating)}` : 'Sem nota';
+  return `<article class="game-card" data-id="${id}">${coverMarkup(g)}`
+    + `<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
+    + `<div class="game-meta">${esc(g.platform)}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
+    + `<div class="game-bottom"><span class="status-badge status-${esc(slug(g.status))}">${esc(g.status)}</span>`
+    + `<span class="card-rating">${rating}</span></div></div>`
+    + `<details class="card-menu"><summary aria-label="Ações para ${esc(g.title)}">···</summary><div class="card-menu-items">`
+    + `<button data-action="edit" data-id="${id}">Editar jogo</button>`
+    + `<button data-action="wishlist" data-id="${id}">${g.wishlist ? 'Remover dos desejos' : 'Adicionar aos desejos'}</button>`
+    + `<button class="delete-action" data-action="delete" data-id="${id}">Excluir jogo</button>`
+    + '</div></details></article>';
+}
+
+// Textos fixos do próprio app (não recebem dados do usuário).
+function empty(title, copy, button = '') {
+  const action = button ? `<button class="add-button" id="empty-add"><span>＋</span> ${button}</button>` : '';
+  return `<div class="empty-state"><div class="empty-icon">✳</div><h3>${title}</h3><p>${copy}</p>${action}</div>`;
+}
+
+function renderStats() {
+  const list = owned();
+  const finished = list.filter((g) => g.status === 'Finalizado').length;
+  const playing = list.filter((g) => g.status === 'Jogando').length;
+  const value = list.reduce((sum, g) => sum + Number(g.price || 0), 0);
+  $('#stat-total').textContent = list.length;
+  $('#stat-finished').textContent = finished;
+  $('#stat-playing').textContent = playing;
+  $('#stat-value').textContent = money(value);
+  $('#finished-progress').style.width = `${list.length ? (finished / list.length) * 100 : 0}%`;
+  $('#nav-count').textContent = list.length;
+  $('#collection-count').textContent = list.length;
+}
+
+export function renderPlatforms() {
+  const list = owned();
+  const counts = {};
+  list.forEach((g) => { counts[g.platform] = (counts[g.platform] || 0) + 1; });
+  const ranking = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
+  $('#platform-list').innerHTML = ranking.length
+    ? ranking.map(([platform, count]) => `<button class="nav-link platform-link ${state.activePlatform === platform ? 'active' : ''}" data-platform="${esc(platform)}">`
+      + `<span class="platform-symbol">${platformBadge(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
+    : '<div style="font-size:10px;color:#737983;padding:8px 12px">Adicione jogos para ver plataformas.</div>';
+
+  $('#platform-summary').innerHTML = ranking.length
+    ? ranking.slice(0, 4).map(([platform, count], i) => {
+      const percent = Math.round((count / list.length) * 100);
+      return `<div class="platform-row"><span class="platform-logo">${platformBadge(platform)}</span><div>`
+        + `<div class="platform-info"><span>${esc(platform)}</span><span>${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>`
+        + `<div class="platform-track"><i style="width:${percent}%;background:${PLATFORM_BAR_COLORS[i]}"></i></div></div>`
+        + `<span class="platform-count">${percent}%</span></div>`;
+    }).join('')
+    : '<div class="wishlist-empty">Sua coleção ainda não tem jogos.</div>';
+}
+
+function renderWishlistPreview() {
+  const preview = wishes().slice(0, 3);
+  $('#wishlist-preview').innerHTML = preview.length
+    ? `<div class="wishlist-preview-list">${preview.map((g) => {
+      const p = paletteOf(g);
+      return `<div class="wishlist-preview-item"><div class="wish-thumb" style="background:linear-gradient(145deg,${p[0]},${p[2]})">${esc(platformBadge(g.platform))}</div>`
+        + `<div class="wish-text"><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></div><span class="wish-heart">♡</span></div>`;
+    }).join('')}</div>`
+    : '<div class="wishlist-empty">Ainda não há jogos na sua lista. Adicione o próximo que você quer jogar.</div>';
+}
+
+function renderHome() {
+  const recent = owned().sort(newestFirst).slice(0, 4);
+  $('#recent-grid').innerHTML = recent.length
+    ? recent.map(card).join('')
+    : empty('Sua coleção começa aqui', 'Adicione seu primeiro jogo e comece a organizar suas aventuras.', 'Adicionar jogo');
+  renderWishlistPreview();
+}
+
+const splitGenres = (genre) => (genre || '').split(',').map((name) => name.trim()).filter(Boolean);
+const lower = (text) => text.toLocaleLowerCase('pt-BR');
+const byName = (a, b) => a.localeCompare(b, 'pt-BR');
+
+// Recria as opções dos filtros de plataforma e gênero, mantendo a seleção atual quando ela ainda existe.
+function updateCollectionFilterOptions() {
+  const list = owned();
+  const platformSelect = $('#collection-platform-filter');
+  const genreSelect = $('#collection-genre-filter');
+  const platformValue = platformSelect.value;
+  const genreValue = genreSelect.value;
+  const platforms = [...new Set(list.map((g) => g.platform).filter(Boolean))].sort(byName);
+  const genres = [...new Map(list.flatMap((g) => splitGenres(g.genre)).map((name) => [lower(name), name])).values()].sort(byName);
+  const options = (names) => names.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join('');
+  platformSelect.innerHTML = `<option value="">Todas as plataformas</option>${options(platforms)}`;
+  genreSelect.innerHTML = `<option value="">Todos os gêneros</option>${options(genres)}`;
+  if (platforms.includes(platformValue)) platformSelect.value = platformValue;
+  if (genres.includes(genreValue)) genreSelect.value = genreValue;
+}
+
+const SORTERS = {
+  title: (a, b) => byName(a.title, b.title),
+  // Jogos sem nota vão para o fim; notas iguais ficam em ordem alfabética.
+  rating: (a, b) => (hasRating(b) - hasRating(a)) || (Number(b.rating) - Number(a.rating)) || byName(a.title, b.title),
+  value: (a, b) => Number(b.price || 0) - Number(a.price || 0),
+};
+
+function getFiltered() {
+  const query = lower($('#search-input').value.trim());
+  const status = $('#status-filter').value;
+  const platformFilter = $('#collection-platform-filter').value;
+  const genreFilter = lower($('#collection-genre-filter').value);
+  let result = owned();
+  if (state.activePlatform) result = result.filter((g) => g.platform === state.activePlatform);
+  if (platformFilter) result = result.filter((g) => g.platform === platformFilter);
+  if (genreFilter) result = result.filter((g) => splitGenres(g.genre).some((name) => lower(name) === genreFilter));
+  if (status) result = result.filter((g) => g.status === status);
+  if (query) result = result.filter((g) => lower(`${g.title} ${g.platform} ${g.genre} ${g.notes || ''}`).includes(query));
+  return result.sort(SORTERS[$('#sort-select').value] || newestFirst);
+}
+
+export function renderCollection() {
+  updateCollectionFilterOptions();
+  const visible = getFiltered();
+  const ownedCount = owned().length;
+  $('#collection-count').textContent = visible.length;
+  $('#collection-count-label').textContent = visible.length === 1 ? 'jogo exibido' : 'jogos exibidos';
+  const chips = [['Todos', ''], ...[...new Set(owned().map((g) => g.platform))].sort().map((p) => [p, p])];
+  $('#filter-chips').innerHTML = chips
+    .map(([label, platform]) => `<button class="filter-chip ${state.activePlatform === platform ? 'active' : ''}" data-chip="${esc(platform)}">${esc(label)}</button>`)
+    .join('');
+  const grid = $('#collection-grid');
+  grid.classList.toggle('list-view', state.listView);
+  grid.innerHTML = visible.length
+    ? visible.map(card).join('')
+    : empty('Nenhum jogo encontrado', ownedCount ? 'Tente ajustar os filtros ou a busca.' : 'Adicione seu primeiro jogo para começar sua coleção.', 'Adicionar jogo');
+}
+
+function renderWishlist() {
+  const list = wishes().sort(newestFirst);
+  $('#wishlist-grid').innerHTML = list.length
+    ? list.map(card).join('')
+    : empty('Sua lista está esperando por você', 'Salve aqui os jogos que quer conhecer em breve.', 'Adicionar desejo');
+}
+
+export function render() {
+  renderStats();
+  renderPlatforms();
+  renderHome();
+  renderCollection();
+  renderWishlist();
+}
+
+export function showView(view) {
+  state.activeView = view;
+  $$('.view-section').forEach((section) => section.classList.toggle('hidden', section.id !== `view-${view}`));
+  $$('.nav-link[data-view]').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
+  $('#breadcrumb-current').textContent = VIEW_TITLES[view];
+  if (view === 'colecao') renderCollection();
+  if (view === 'wishlist') renderWishlist();
+  location.hash = view;
+}

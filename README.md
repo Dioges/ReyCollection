@@ -53,3 +53,24 @@ npm start
 ```
 
 Abra `http://127.0.0.1:3000`. O `server.mjs` apenas serve os arquivos estáticos; a pesquisa IGDB usa a mesma Edge Function e a persistência usa o mesmo banco Supabase da publicação. Não é preciso `.env`.
+
+O app usa módulos ES (`<script type="module">`), que o navegador não carrega a partir de `file://`. Abra sempre por um servidor (`npm start` ou o site publicado), nunca com duplo clique no `index.html`.
+
+## Estrutura do código
+
+O código do navegador fica em `js/`, em módulos ES carregados sem etapa de build:
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `main.js` | Ponto de entrada: eventos da interface e inicialização. |
+| `state.js` | Estado compartilhado da interface (jogos, tela ativa, filtros). |
+| `model.js` | Regras de dados sem DOM: validação, mesclagem entre dispositivos e reversão de operações. |
+| `format.js` | Formatação de datas, valores e textos. |
+| `dom.js` | Atalhos de seleção (`$`, `$$`) e escape de HTML (`esc`). |
+| `render.js` | Desenho da interface: cards, painéis, filtros, troca de tela e avisos. |
+| `db.js` | Supabase: sessão anônima ou com conta, sincronização e fila de gravação. |
+| `igdb.js` | Pesquisa na IGDB pela Edge Function e filtros de plataforma e gênero. |
+| `dialog.js` | Formulário de inclusão e edição de jogos. |
+| `backup.js` | Exportação e importação do backup em JSON. |
+
+`model.js` e `format.js` não dependem do navegador e podem ser importados diretamente no Node para testes.

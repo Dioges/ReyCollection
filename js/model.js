@@ -1,0 +1,106 @@
+// Regras de dados da coleção. Funções puras, sem DOM nem rede, para poderem ser testadas no Node.
+
+export const STATUSES = ['Quero jogar', 'Jogando', 'Finalizado', 'Pausado'];
+
+// Cores das capas geradas (fundo, destaque, sombra).
+export const palettes = [
+  ['#4e657a', '#b28f66', '#1d303e'], ['#63547f', '#c88b65', '#352c54'], ['#527877', '#cfb36a', '#253b3c'],
+  ['#846050', '#d6a878', '#4c3530'], ['#566a9b', '#d6a85f', '#283453'], ['#766d58', '#d09d74', '#36362e'],
+  ['#644f70', '#cf7e6c', '#382940'], ['#3c6f72', '#b9b46b', '#263d40'], ['#875c58', '#e3aa6d', '#4b3637'],
+  ['#597c5b', '#d9c778', '#293b2d'], ['#536777', '#bc946e', '#303944'], ['#776044', '#d0ad63', '#44382b'],
+];
+
+const IMAGE_ID = /^[a-zA-Z0-9]+$/;
+export const isImageId = (value) => IMAGE_ID.test(String(value ?? ''));
+
+// Valida e normaliza um jogo vindo do banco, do localStorage antigo ou de um backup importado.
+export function normalizeGame(raw, index = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const title = text(raw.title, 200);
+  if (!title) return null;
+  const rating = raw.rating === '' || raw.rating == null ? NaN : Number(raw.rating);
+  const price = Number(raw.price);
+  const cover = Number(raw.cover);
+  const igdbId = Number(raw.igdbId);
+  const coverImage = String(raw.coverImage ?? '');
+  return {
+    id: String(raw.id ?? '').trim() || `import-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    platform: text(raw.platform, 100) || 'Outro',
+    genre: text(raw.genre, 200),
+    status: STATUSES.includes(raw.status) ? raw.status : 'Quero jogar',
+    rating: Number.isFinite(rating) && rating >= 0 && rating <= 10 ? rating : '',
+    price: Number.isFinite(price) && price >= 0 ? price : 0,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date ?? '')) ? raw.date : '',
+    notes: text(raw.notes, 500),
+    wishlist: raw.wishlist === true || raw.wishlist === 'true',
+    addedAt: Number(raw.addedAt) || Date.now(),
+    updatedAt: Number(raw.updatedAt) || 0,
+    cover: Number.isInteger(cover) && cover >= 0 ? cover : index % palettes.length,
+    igdbId: Number.isInteger(igdbId) && igdbId > 0 ? igdbId : null,
+    coverImage: isImageId(coverImage) ? coverImage : null,
+  };
+}
+
+// Normaliza uma lista, descartando itens inválidos e ids repetidos (vence o primeiro).
+export function normalizeGames(list) {
+  if (!Array.isArray(list)) return [];
+  const byId = new Map();
+  list.forEach((raw, i) => {
+    const game = normalizeGame(raw, i);
+    if (game && !byId.has(game.id)) byId.set(game.id, game);
+  });
+  return [...byId.values()];
+}
+
+export const gameStamp = (g) => Number(g.updatedAt) || Number(g.addedAt) || 0;
+
+// Combina duas listas por id mantendo a versão mais recente; em empate vence a lista "preferred".
+export function mergeByNewest(other, preferred) {
+  const merged = new Map(other.map((g) => [g.id, g]));
+  for (const g of preferred) {
+    const current = merged.get(g.id);
+    if (!current || gameStamp(g) >= gameStamp(current)) merged.set(g.id, g);
+  }
+  return [...merged.values()];
+}
+
+// Reaplica as alterações locais pendentes sobre a versão mais nova do banco (gravada por outro dispositivo).
+export function applyLocalChanges(remote, local, changed, deleted) {
+  const localById = new Map(local.map((g) => [g.id, g]));
+  const remoteIds = new Set(remote.map((g) => g.id));
+  const result = remote
+    .filter((g) => !deleted.has(g.id))
+    .map((g) => (changed.has(g.id) && localById.has(g.id) ? localById.get(g.id) : g));
+  for (const id of changed) {
+    if (!remoteIds.has(id) && !deleted.has(id) && localById.has(id)) result.unshift(localById.get(id));
+  }
+  return result;
+}
+
+// Retrato dos jogos afetados por uma operação: o objeto (ou undefined) e a posição na lista.
+export function captureGames(games, ids) {
+  return new Map(ids.map((id) => {
+    const index = games.findIndex((g) => g.id === id);
+    return [id, { game: index >= 0 ? games[index] : undefined, index }];
+  }));
+}
+
+// Desfaz uma operação que falhou ao gravar. Só reverte um jogo se ele ainda estiver exatamente como
+// a operação o deixou; se foi alterado de novo depois, a alteração mais nova é preservada.
+// Devolve a nova lista e os ids revertidos.
+export function revertOperation(games, before, after) {
+  const next = [...games];
+  const reverted = [];
+  for (const [id, { game: old, index: oldIndex }] of before) {
+    const index = next.findIndex((g) => g.id === id);
+    const current = index >= 0 ? next[index] : undefined;
+    if (current !== after.get(id)?.game) continue;
+    if (index >= 0 && old) next[index] = old; // edição: volta a versão anterior
+    else if (index >= 0) next.splice(index, 1); // inclusão: remove o jogo novo
+    else if (old) next.splice(Math.min(Math.max(oldIndex, 0), next.length), 0, old); // exclusão: devolve na mesma posição
+    reverted.push(id);
+  }
+  return { games: next, reverted };
+}
