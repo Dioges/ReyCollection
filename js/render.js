@@ -59,7 +59,7 @@ function card(g) {
   const rating = hasRating(g) ? `<span aria-hidden="true">★</span> ${esc(g.rating)}` : 'Sem nota';
   return `<article class="game-card" data-id="${id}">${coverMarkup(g)}`
     + `<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
-    + `<div class="game-meta">${esc(g.platform)}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
+    + `<div class="game-meta">${esc(g.platform)}${g.digital ? ' · Digital' : ''}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
     + `<div class="game-bottom"><span class="status-badge status-${esc(slug(g.status))}">${esc(g.status)}</span>`
     + `<span class="card-rating">${rating}</span></div></div>`
     + `<details class="card-menu"><summary aria-label="Ações para ${esc(g.title)}">···</summary><div class="card-menu-items">`

@@ -5,7 +5,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 ## Recursos
 
 - Painel com total de jogos, finalizados, em andamento, valor investido e distribuição por plataforma.
-- Cadastro e edição de título, plataforma, gênero, status, nota, preço, data e observações.
+- Cadastro e edição de título, plataforma, mídia (física ou digital), gênero, status, nota, preço, data e observações, com aviso ao cadastrar um jogo que parece repetido.
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
 - Lista de desejos, filtros da coleção, modo escuro e layout adaptável a celular.
 - Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.

@@ -21,6 +21,8 @@ test('normalizeGame descarta itens sem título e corrige campos inválidos', () 
   assert.equal(g.igdbId, 7);
   assert.equal(normalizeGame({ title: 'X', rating: 0 }).rating, 0);
   assert.equal(normalizeGame({ title: 'X' }).platform, 'Outro');
+  assert.equal(normalizeGame({ title: 'X' }).digital, false);
+  assert.equal(normalizeGame({ title: 'X', digital: true }).digital, true);
 });
 
 test('normalizeGame unifica nomes antigos de plataforma', () => {
@@ -67,6 +69,8 @@ test('findDuplicate acha o mesmo jogo na mesma plataforma', () => {
   assert.equal(findDuplicate(games, game('n', { title: 'Hades (Edição Física)', platform: 'PC', igdbId: 113112 }))?.id, 'b');
   assert.equal(findDuplicate(games, game('n', { title: 'Pokémon Red', platform: 'Nintendo Switch' })), null);
   assert.equal(findDuplicate(games, game('a', { title: 'Pokémon Red', platform: 'Game Boy' })), null);
+  // Cópia digital de um jogo que você tem em mídia física não é repetição.
+  assert.equal(findDuplicate(games, game('n', { title: 'Hades', platform: 'PC', digital: true })), null);
 });
 
 test('applyLocalChanges reaplica edições, inclusões e exclusões sobre o banco', () => {

@@ -60,6 +60,7 @@ export function openDialog(game = null, wishlist = false) {
   $('#game-date').value = game?.date || todayLocal();
   $('#game-notes').value = game?.notes || '';
   $('#game-wishlist').checked = game?.wishlist ?? wishlist;
+  $('#game-digital').checked = game?.digital ?? false;
 
   $('#dialog-title').innerHTML = heading(editing ? 'Editar jogo' : 'Adicionar jogo');
   $('#dialog-eyebrow').textContent = editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
@@ -110,6 +111,7 @@ function readForm(old) {
     date: $('#game-date').value,
     notes: $('#game-notes').value.trim(),
     wishlist: $('#game-wishlist').checked,
+    digital: $('#game-digital').checked,
     addedAt: old?.addedAt || Date.now(),
     updatedAt: Date.now(),
     cover: old?.cover ?? Math.floor(Math.random() * palettes.length),
@@ -127,19 +129,20 @@ function hideDuplicateWarning() {
   delete warning.dataset.confirmedFor;
 }
 
-// Avisa se o jogo parece já estar cadastrado (só ao adicionar, ou ao trocar título ou plataforma na edição).
-// O primeiro envio mostra o aviso; enviar de novo sem mudar título e plataforma confirma, porque
+// Avisa se o jogo parece já estar cadastrado na mesma mídia (só ao adicionar, ou ao trocar título, plataforma
+// ou mídia na edição).
+// O primeiro envio mostra o aviso; enviar de novo sem mudar título, plataforma e mídia confirma, porque
 // ter duas cópias do mesmo jogo pode ser intencional. Devolve true se pode gravar.
 function confirmDuplicate(old, game) {
-  if (old && old.title === game.title && old.platform === game.platform) return true;
+  if (old && old.title === game.title && old.platform === game.platform && Boolean(old.digital) === game.digital) return true;
   const duplicate = findDuplicate(state.games, game);
   if (!duplicate) return true;
   const warning = duplicateWarning();
-  const key = `${game.title}\n${game.platform}`;
+  const key = `${game.title}\n${game.platform}\n${game.digital}`;
   if (warning.dataset.confirmedFor === key) return true;
   warning.dataset.confirmedFor = key;
   const where = duplicate.wishlist ? 'na sua lista de desejos' : 'na sua coleção';
-  warning.textContent = `Você já tem “${duplicate.title}” (${duplicate.platform}) ${where}. Clique de novo para salvar mesmo assim.`;
+  warning.textContent = `Você já tem “${duplicate.title}” (${duplicate.platform}${duplicate.digital ? ', digital' : ''}) ${where}. Clique de novo para salvar mesmo assim.`;
   warning.classList.remove('hidden');
   $('#submit-label').textContent = old ? 'Salvar mesmo assim' : 'Adicionar mesmo assim';
   return false;

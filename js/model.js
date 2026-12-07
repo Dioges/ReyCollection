@@ -38,6 +38,8 @@ export function normalizeGame(raw, index = 0) {
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date ?? '')) ? raw.date : '',
     notes: text(raw.notes, 500),
     wishlist: raw.wishlist === true || raw.wishlist === 'true',
+    // Cópia digital (sem mídia física). Jogos antigos, sem o campo, contam como físicos.
+    digital: raw.digital === true || raw.digital === 'true',
     addedAt: Number(raw.addedAt) || Date.now(),
     updatedAt: Number(raw.updatedAt) || 0,
     cover: Number.isInteger(cover) && cover >= 0 ? cover : index % palettes.length,
@@ -92,7 +94,7 @@ export function mergeImport(current, imported) {
 // caixa e pontuação). Devolve o primeiro encontrado ou null.
 export function findDuplicate(games, candidate) {
   const title = normalizeName(candidate.title);
-  return games.find((g) => g.id !== candidate.id && g.platform === candidate.platform
+  return games.find((g) => g.id !== candidate.id && g.platform === candidate.platform && Boolean(g.digital) === Boolean(candidate.digital)
     && ((candidate.igdbId && g.igdbId === candidate.igdbId) || normalizeName(g.title) === title)) || null;
 }
 
