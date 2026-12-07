@@ -9,6 +9,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
 - Lista de desejos, filtros da coleção, modo escuro e layout adaptável a celular.
 - Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.
+- Importação do CSV exportado pelo app GameEye (veja abaixo).
 - Banco Postgres no Supabase, com isolamento das coleções por sessão e políticas RLS.
 - Login por Google ou Apple para acessar a mesma coleção em outros dispositivos.
 
@@ -40,6 +41,17 @@ O site é estático: não há etapa de build. Importe o repositório no [Vercel]
 - Não execute `server.mjs` no Vercel; ele serve só para desenvolvimento local.
 
 Na primeira abertura, se a sessão ainda não tiver uma coleção, os dados antigos em `rey-collection-v1` serão migrados para o Supabase. Depois da gravação confirmada, essa cópia antiga é removida do navegador. Se os dados antigos estiverem associados a outro endereço/site (como o antigo GitHub Pages), exporte um backup no site antigo e importe-o no novo.
+
+## Importar do GameEye
+
+No GameEye, exporte a coleção em CSV (arquivo `ge_collection_….csv`). Na Rey Collection, use **Importar coleção** e escolha o arquivo. O app reconhece o formato pelo cabeçalho.
+
+- Entram só os jogos. Consoles, controles e acessórios são ignorados, e a mensagem final diz quantos.
+- Os jogos da lista "Wishlist" vão para a lista de desejos, e os marcados como "Digital" ficam com a opção de mídia digital.
+- A edição entre colchetes sai do título e vai para as observações, junto com a região e a nota do Metacritic. Exemplo: "Silent Hill f [Day One Edition]" vira "Silent Hill f", com "Edição: Day One Edition" nas observações.
+- A data é a data em que o jogo foi cadastrado no GameEye. O status fica "Quero jogar", e o preço e o estado de conservação não são importados.
+- Importar o mesmo arquivo de novo não duplica os jogos nem desfaz as edições feitas depois. Ao mesclar, os jogos que você já cadastrou à mão, com o mesmo título, plataforma e mídia, são pulados.
+- As capas não vêm do GameEye: os jogos importados usam a capa colorida gerada.
 
 ## Habilitar pesquisa IGDB
 
@@ -83,9 +95,10 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 | `platforms.js` | Consoles por geração, nome de cada plataforma no app, escolha da plataforma de um jogo da IGDB e tipo de aparelho. |
 | `icons.js` | Ícones SVG próprios por tipo de aparelho (console, portátil, híbrido, PC etc.). |
 | `dialog.js` | Formulário de inclusão e edição de jogos. |
-| `backup.js` | Exportação e importação do backup em JSON. |
+| `backup.js` | Exportação e importação do backup em JSON e do CSV do GameEye. |
+| `gameye.js` | Leitura do CSV do GameEye e conversão para os jogos da coleção. |
 
-`model.js`, `format.js` e `platforms.js` não dependem do navegador e podem ser importados diretamente no Node para testes.
+`model.js`, `format.js`, `platforms.js` e `gameye.js` não dependem do navegador e podem ser importados diretamente no Node para testes.
 
 ## Testes
 

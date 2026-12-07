@@ -33,8 +33,8 @@
       <div class="sidebar-bottom">
         <div class="tip-card"><span class="tip-star" aria-hidden="true">✳</span><strong>Uma coleção com história.</strong><p>Guarde cada jogo, cada memória e cada conquista em um só lugar.</p><span class="tip-decoration" aria-hidden="true">✳</span></div>
         <button class="nav-link export-link" id="export-btn"><span class="nav-icon" aria-hidden="true">⇩</span> Exportar coleção</button>
-        <button class="nav-link import-link" id="import-btn"><span class="nav-icon" aria-hidden="true">⇧</span> Importar backup</button>
-        <input type="file" id="import-file" accept="application/json,.json" hidden>
+        <button class="nav-link import-link" id="import-btn"><span class="nav-icon" aria-hidden="true">⇧</span> Importar coleção</button>
+        <input type="file" id="import-file" accept="application/json,.json,text/csv,.csv" hidden>
         <button class="profile account-button" id="account-button" type="button" aria-haspopup="dialog"><span class="avatar" id="account-avatar" aria-hidden="true">R</span><span class="account-copy"><strong id="account-name">Salvar coleção</strong><small id="account-status">Vincule Google ou Apple</small></span><span class="profile-dots" aria-hidden="true">↗</span></button>
       </div>
     </aside>
@@ -99,7 +99,7 @@
 
   <dialog class="account-dialog" id="import-dialog" aria-labelledby="import-dialog-title">
     <form method="dialog">
-      <div class="account-dialog-head"><div><p class="eyebrow">IMPORTAR BACKUP</p><h2 id="import-dialog-title">Como importar?<span class="heading-dot" aria-hidden="true">.</span></h2></div><button value="cancel" class="close-button" aria-label="Cancelar importação">×</button></div>
+      <div class="account-dialog-head"><div><p class="eyebrow">IMPORTAR COLEÇÃO</p><h2 id="import-dialog-title">Como importar?<span class="heading-dot" aria-hidden="true">.</span></h2></div><button value="cancel" class="close-button" aria-label="Cancelar importação">×</button></div>
       <p class="account-dialog-copy" id="import-dialog-copy"></p>
       <div class="account-provider-group">
         <button value="merge" class="provider-button" autofocus>Mesclar com a coleção atual</button>

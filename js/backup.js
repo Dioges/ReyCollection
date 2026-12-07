@@ -1,8 +1,10 @@
 // Backup da coleção em JSON: exportar para arquivo e importar mesclando com a coleção ou substituindo-a.
+// A importação também aceita o CSV exportado pelo app GameEye.
 import { commit } from './db.js';
 import { todayLocal } from './format.js';
 import { $ } from './dom.js';
-import { mergeImport, normalizeGames } from './model.js';
+import { gameEyeToGames, isGameEyeCsv } from './gameye.js';
+import { mergeImport, normalizeGames, skipRegistered } from './model.js';
 import { notify } from './render.js';
 import { state } from './state.js';
 
@@ -18,37 +20,65 @@ export function exportBackup() {
   notify('Backup exportado com sucesso.');
 }
 
-// Aceita tanto o formato exportado ({ games: [...] }) quanto uma lista pura.
-export async function importBackup(file) {
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const isFromGameEye = (game) => game.id.startsWith('gameeye-');
+
+// Lê o arquivo escolhido: backup JSON da Rey Collection (o formato exportado, { games: [...] }, ou uma lista
+// pura) ou CSV do GameEye. Devolve { games, source, ignored } ou { error }.
+function readImportFile(text) {
+  if (isGameEyeCsv(text)) {
+    const result = gameEyeToGames(text);
+    const games = normalizeGames(result.games);
+    const ignored = [
+      result.notGames && `${plural(result.notGames, 'console ou acessório ignorado', 'consoles e acessórios ignorados')}`,
+      result.invalid + result.games.length - games.length && plural(result.invalid + result.games.length - games.length, 'linha inválida ignorada', 'linhas inválidas ignoradas'),
+    ].filter(Boolean);
+    return { games, source: 'GameEye', ignored };
+  }
   let items;
   try {
-    const data = JSON.parse(await file.text());
+    const data = JSON.parse(text);
     items = Array.isArray(data) ? data : data?.games;
     if (!Array.isArray(items)) throw new Error('sem lista de jogos');
   } catch {
-    notify('Arquivo inválido. Use um backup JSON da Rey Collection.');
+    return { error: 'Arquivo inválido. Use um backup JSON da Rey Collection ou o CSV exportado pelo GameEye.' };
+  }
+  const games = normalizeGames(items);
+  const skipped = items.length - games.length;
+  return { games, source: '', ignored: skipped ? [plural(skipped, 'item inválido ignorado', 'itens inválidos ignorados')] : [] };
+}
+
+export async function importBackup(file) {
+  const { games: imported, source, ignored, error } = readImportFile(await file.text());
+  if (error) {
+    notify(error);
     return;
   }
-  const imported = normalizeGames(items);
-  const skipped = items.length - imported.length;
   if (!imported.length) {
-    notify('Nenhum jogo válido encontrado no arquivo.');
+    notify(`Nenhum jogo válido encontrado no arquivo.${ignored.length ? ` ${ignored.join('; ')}.` : ''}`);
     return;
   }
-  const ignored = skipped ? ` ${skipped} item(ns) inválido(s) ignorado(s).` : '';
+  const from = source ? ` do ${source}` : '';
   // Coleção vazia: não há o que perder, importa direto.
-  const mode = state.games.length ? await askImportMode(imported.length, skipped) : 'replace';
+  const mode = state.games.length ? await askImportMode(imported.length, source, ignored) : 'replace';
   if (mode === 'merge') {
-    const result = mergeImport(state.games, imported);
+    // Do GameEye, pula os jogos que você já cadastrou à mão (mesmo título, plataforma e mídia).
+    const { games, skipped } = source ? skipRegistered(state.games, imported, isFromGameEye) : { games: imported, skipped: [] };
+    const result = mergeImport(state.games, games);
+    const notes = [
+      ...(skipped.length ? [plural(skipped.length, 'jogo já cadastrado pulado', 'jogos já cadastrados pulados')] : []),
+      ...ignored,
+    ];
+    const extra = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!result.added.length && !result.updated.length) {
-      notify('Nada a importar: a coleção já tem todos os jogos do arquivo, nas versões mais recentes.');
+      notify(`Nada a importar: a coleção já tem todos os jogos do arquivo, nas versões mais recentes.${extra}`);
       return;
     }
     if (!await commit(() => { state.games = result.games; }, { changed: [...result.added, ...result.updated] })) {
       notify('Não foi possível salvar a importação no banco.');
       return;
     }
-    notify(`${result.added.length} jogo(s) novo(s) e ${result.updated.length} atualizado(s).${ignored}`);
+    notify(`${plural(result.added.length, 'jogo novo', 'jogos novos')} e ${plural(result.updated.length, 'atualizado', 'atualizados')}${from}.${extra}`);
     return;
   }
   if (mode !== 'replace') return;
@@ -56,15 +86,17 @@ export async function importBackup(file) {
     notify('Não foi possível salvar a importação no banco.');
     return;
   }
-  notify(`${imported.length} jogos importados.${ignored}`);
+  notify(`${plural(imported.length, 'jogo importado', 'jogos importados')}${from}.${ignored.length ? ` ${ignored.join('; ')}.` : ''}`);
 }
 
-// Pergunta se o backup deve ser mesclado com a coleção ou substituí-la. Devolve 'merge', 'replace' ou ''
+// Pergunta se o arquivo deve ser mesclado com a coleção ou substituí-la. Devolve 'merge', 'replace' ou ''
 // (cancelado, inclusive com Esc).
-function askImportMode(count, skipped) {
+function askImportMode(count, source, ignored) {
   const dialog = $('#import-dialog');
-  $('#import-dialog-copy').textContent = `O arquivo tem ${count} jogo(s)${skipped ? ` válido(s); ${skipped} item(ns) inválido(s) serão ignorados` : ''}. `
-    + `Sua coleção atual tem ${state.games.length}, contando a lista de desejos.`;
+  $('#import-dialog-copy').textContent = `O arquivo${source ? ` do ${source}` : ''} tem ${plural(count, 'jogo', 'jogos')}`
+    + `${ignored.length ? ` (${ignored.join('; ')})` : ''}. `
+    + `Sua coleção atual tem ${state.games.length}, contando a lista de desejos.`
+    + (source ? ' Ao mesclar, os jogos que você já cadastrou com o mesmo título, plataforma e mídia são pulados.' : '');
   dialog.returnValue = '';
   dialog.showModal();
   return new Promise((resolve) => {

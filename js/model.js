@@ -90,8 +90,8 @@ export function mergeImport(current, imported) {
   };
 }
 
-// Outro jogo que parece o mesmo: mesma plataforma e mesmo id da IGDB ou mesmo título (ignorando acentos,
-// caixa e pontuação). Devolve o primeiro encontrado ou null.
+// Outro jogo que parece o mesmo: mesma plataforma, mesma mídia (física ou digital) e mesmo id da IGDB ou
+// mesmo título (ignorando acentos, caixa e pontuação). Devolve o primeiro encontrado ou null.
 export function findDuplicate(games, candidate) {
   const title = normalizeName(candidate.title);
   return games.find((g) => g.id !== candidate.id && g.platform === candidate.platform && Boolean(g.digital) === Boolean(candidate.digital)
@@ -135,4 +135,16 @@ export function revertOperation(games, before, after) {
     reverted.push(id);
   }
   return { games: next, reverted };
+}
+
+// Na importação de outro app, tira os jogos que a coleção já tem cadastrados por outro caminho (id diferente,
+// mas mesmo título, plataforma e mídia). Jogos de uma importação anterior do mesmo app ("isSameSource")
+// mantêm o id e são tratados por mergeImport; por isso não contam como repetidos.
+export function skipRegistered(current, imported, isSameSource) {
+  const currentIds = new Set(current.map((g) => g.id));
+  const others = current.filter((g) => !isSameSource(g));
+  const games = [];
+  const skipped = [];
+  for (const g of imported) (currentIds.has(g.id) || !findDuplicate(others, g) ? games : skipped).push(g);
+  return { games, skipped };
 }

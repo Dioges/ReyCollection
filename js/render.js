@@ -38,7 +38,8 @@ export function notify(message, action = null) {
   toast.classList.toggle('has-action', Boolean(action));
   toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, action ? 6000 : 2600);
+  // Mensagens longas ficam mais tempo na tela para dar tempo de ler.
+  toastTimer = setTimeout(hide, Math.max(action ? 6000 : 2600, message.length * 60));
 }
 
 function coverMarkup(g) {
