@@ -1,15 +1,18 @@
 // Formulário de jogo: inclusão (via pesquisa IGDB ou manual) e edição.
-import { commit } from './db.js';
+import { commit, databaseError } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
-import { findDuplicate, palettes } from './model.js';
+import { clearIgdbResults, getIgdbResult, igdbPlatformFilter, loadIgdbFilters, populateIgdbFilters, searchIgdbGames, selectedFilterPlatform } from './igdb.js';
+import { coverUrl, findDuplicate, isImageId, palettes } from './model.js';
 import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
 
-// Jogo da IGDB escolhido no formulário (ou o vínculo IGDB do jogo em edição).
+// Jogo da IGDB escolhido no formulário (ou o vínculo IGDB e a capa do jogo em edição): { id, coverImage }.
 let selectedIgdbGame = null;
+// Resultados da busca de capa e identificador da busca mais recente (respostas antigas são descartadas).
+let coverResults = [];
+let coverSequence = 0;
 
 const heading = (text) => `${text}<span class="heading-dot" aria-hidden="true">.</span>`;
 
@@ -37,11 +40,13 @@ export function showManualFields() {
   $('#game-title').focus();
 }
 
-export function openDialog(game = null, wishlist = false) {
+// options.searchCover: já abre buscando a capa (usado pela lista de jogos sem capa clara).
+export function openDialog(game = null, wishlist = false, options = {}) {
   const editing = Boolean(game);
   $('#game-form').reset();
   clearIgdbResults();
-  selectedIgdbGame = game?.igdbId ? { id: game.igdbId, coverImage: game.coverImage } : null;
+  selectedIgdbGame = game?.igdbId || game?.coverImage ? { id: game.igdbId, coverImage: game.coverImage } : null;
+  resetCoverSearch();
   $('#igdb-results').innerHTML = '';
   $('#igdb-search-status').textContent = 'A pesquisa usa o catálogo da IGDB.';
   $('#igdb-search-input').value = '';
@@ -66,12 +71,90 @@ export function openDialog(game = null, wishlist = false) {
   $('#dialog-eyebrow').textContent = editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
   $('#submit-label').textContent = editing ? 'Salvar alterações' : 'Adicionar à coleção';
   hideDuplicateWarning();
+  renderCover();
   $('#game-dialog').showModal();
   if (!editing) {
     populateIgdbFilters();
     loadIgdbFilters();
   }
   setTimeout(() => (editing ? $('#game-title') : $('#igdb-search-input')).focus(), 50);
+  if (editing && options.searchCover) searchCover();
+}
+
+function resetCoverSearch() {
+  coverSequence++;
+  coverResults = [];
+  $('#cover-results').innerHTML = '';
+  $('#cover-results').classList.add('hidden');
+  $('#cover-search').disabled = false;
+}
+
+// Mostra a capa escolhida (ou o aviso de capa gerada) e os botões de buscar e remover.
+function renderCover(message = '') {
+  const image = selectedIgdbGame?.coverImage;
+  const hasCover = isImageId(image);
+  $('#cover-preview').innerHTML = hasCover ? `<img src="${coverUrl(image, 't_cover_small_2x')}" alt="">` : '<span>Sem capa</span>';
+  $('#cover-search').textContent = hasCover ? 'Trocar capa' : 'Buscar capa na IGDB';
+  $('#cover-remove').classList.toggle('hidden', !hasCover);
+  $('#cover-status').textContent = message || (hasCover ? 'Capa da IGDB.' : 'Sem capa, o jogo usa uma capa gerada com as cores dele.');
+}
+
+// Busca capas na IGDB pelo título e pela plataforma do formulário. Se nada aparecer para a plataforma,
+// tenta sem ela (nomes de plataforma às vezes diferem). Cada busca conta no limite de pesquisas.
+export async function searchCover() {
+  const title = $('#game-title').value.trim();
+  const status = $('#cover-status');
+  if (title.length < 2) {
+    status.textContent = 'Preencha o título para buscar a capa.';
+    $('#game-title').focus();
+    return;
+  }
+  const platform = $('#game-platform').value;
+  resetCoverSearch();
+  const sequence = coverSequence;
+  $('#cover-search').disabled = true;
+  status.textContent = 'Buscando capas na IGDB…';
+  try {
+    let games = (await searchIgdbGames(title, await igdbPlatformFilter(platform))).filter((g) => isImageId(g.coverImage));
+    let note = '';
+    if (!games.length && platform && platform !== 'Outro' && sequence === coverSequence) {
+      games = (await searchIgdbGames(title, '')).filter((g) => isImageId(g.coverImage));
+      note = ` Nada para ${platform}; mostrando outras plataformas.`;
+    }
+    if (sequence !== coverSequence) return;
+    if (!games.length) {
+      status.textContent = 'Nenhuma capa encontrada. Confira o título e tente de novo.';
+      return;
+    }
+    coverResults = games;
+    status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}).${note}`;
+    $('#cover-results').innerHTML = games.map((g, index) => {
+      const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
+      const details = [year, (g.platforms || []).join(', ')].filter(Boolean).join(' · ');
+      return `<button type="button" class="cover-option" data-cover-index="${index}" title="${esc(g.name)}">`
+        + `<img src="${coverUrl(g.coverImage, 't_cover_small_2x')}" alt="" loading="lazy"><strong>${esc(g.name)}</strong><small>${esc(details)}</small></button>`;
+    }).join('');
+    $('#cover-results').classList.remove('hidden');
+  } catch (error) {
+    if (sequence === coverSequence) status.textContent = databaseError(error);
+  } finally {
+    if (sequence === coverSequence) $('#cover-search').disabled = false;
+  }
+}
+
+// Usa a capa (e o vínculo com a IGDB) do resultado escolhido. Só é gravada ao salvar o formulário.
+export function chooseCover(index) {
+  const game = coverResults[index];
+  if (!game) return;
+  selectedIgdbGame = { id: game.id, coverImage: game.coverImage };
+  resetCoverSearch();
+  renderCover('Capa escolhida. Salve para gravar.');
+}
+
+export function removeCover() {
+  selectedIgdbGame = selectedIgdbGame ? { ...selectedIgdbGame, coverImage: null } : null;
+  resetCoverSearch();
+  renderCover('Capa removida. Salve para gravar.');
 }
 
 export function closeDialog() {
@@ -82,7 +165,7 @@ export function closeDialog() {
 export function selectIgdbGame(index) {
   const source = getIgdbResult(index);
   if (!source) return;
-  selectedIgdbGame = source;
+  selectedIgdbGame = { id: source.id, coverImage: source.coverImage };
   $('#game-title').value = source.name || '';
   $('#game-genre').value = joinWithinLimit(source.genres || [], 200);
   const platform = platformChoice(source.platforms || [], selectedFilterPlatform());
@@ -92,6 +175,8 @@ export function selectIgdbGame(index) {
   $('#game-price').value = '';
   $('#game-date').value = todayLocal();
   $('#game-notes').value = source.summary ? `Resumo IGDB: ${source.summary}`.slice(0, 500) : '';
+  resetCoverSearch();
+  renderCover();
   showManualFields();
   // Jogo em várias plataformas e sem filtro na pesquisa: a pessoa escolhe a sua.
   if (!platform.value && platform.options.length > 1) $('#game-platform').focus();
@@ -115,8 +200,8 @@ function readForm(old) {
     addedAt: old?.addedAt || Date.now(),
     updatedAt: Date.now(),
     cover: old?.cover ?? Math.floor(Math.random() * palettes.length),
-    igdbId: selectedIgdbGame?.id || old?.igdbId || null,
-    coverImage: selectedIgdbGame?.coverImage || old?.coverImage || null,
+    igdbId: selectedIgdbGame?.id || null,
+    coverImage: selectedIgdbGame?.coverImage || null,
   };
 }
 

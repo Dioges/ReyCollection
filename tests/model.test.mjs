@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformFamily, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, findDuplicate, mergeByNewest, mergeImport, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, coverUrl, findDuplicate, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -71,6 +71,19 @@ test('findDuplicate acha o mesmo jogo na mesma plataforma', () => {
   assert.equal(findDuplicate(games, game('a', { title: 'Pokémon Red', platform: 'Game Boy' })), null);
   // Cópia digital de um jogo que você tem em mídia física não é repetição.
   assert.equal(findDuplicate(games, game('n', { title: 'Hades', platform: 'PC', digital: true })), null);
+});
+
+test('pickCover só aceita o resultado com o mesmo título e com capa', () => {
+  const results = [
+    { id: 1, name: 'The Legend of Zelda: Echoes of Wisdom Demo', coverImage: 'aaa' },
+    { id: 2, name: 'The Legend of Zelda: Echoes of Wisdom', coverImage: null },
+    { id: 3, name: 'The Legend of Zelda: Echoes of Wisdom', coverImage: 'co8abc' },
+  ];
+  assert.equal(pickCover('Legend of Zelda: Echoes of Wisdom', results)?.id, 3);
+  assert.equal(pickCover('pokemon sword', [{ id: 4, name: 'Pokémon Sword', coverImage: 'co1' }])?.id, 4);
+  assert.equal(pickCover('Cuphead: Physical Edition', [{ id: 5, name: 'Cuphead', coverImage: 'co2' }]), null);
+  assert.equal(pickCover('X', undefined), null);
+  assert.equal(coverUrl('co1'), 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1.jpg');
 });
 
 test('applyLocalChanges reaplica edições, inclusões e exclusões sobre o banco', () => {

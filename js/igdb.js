@@ -3,7 +3,7 @@
 import { databaseError, getDatabaseClient } from './db.js';
 import { $, esc } from './dom.js';
 import { coverUrl, isImageId } from './model.js';
-import { FIRST_GENERATION, GENERATION_LABELS, normalizeName, PLATFORM_GROUPS } from './platforms.js';
+import { canonicalPlatform, FIRST_GENERATION, GENERATION_LABELS, normalizeName, PLATFORM_GROUPS } from './platforms.js';
 
 // [rótulo em português, tipo na IGDB (genre ou theme), nomes aceitos na IGDB]
 const GENRE_CHOICES = [
@@ -54,7 +54,24 @@ async function invokeIgdb(body) {
   } catch {
     if (status) message = `O serviço da IGDB respondeu com erro (HTTP ${status}).`;
   }
-  throw new Error(message);
+  // O status permite tratar o limite de pesquisas (429) de forma diferente dos outros erros.
+  throw Object.assign(new Error(message), { status });
+}
+
+// Filtro de plataforma da IGDB para uma plataforma da coleção: o id da IGDB quando a lista de plataformas
+// já foi carregada (ex.: "PC" → "PC (Microsoft Windows)", "Mega Drive/Genesis" → "Sega Mega Drive/Genesis"),
+// senão o nome. Plataformas fora da lista (ex.: "Outro") não filtram. Carregar a lista não gasta pesquisas.
+export async function igdbPlatformFilter(platform) {
+  if (!platform || platform === 'Outro') return '';
+  if (!filterOptions) await loadIgdbFilters();
+  const match = (filterOptions?.platforms || []).find((item) => canonicalPlatform(item.name) === platform);
+  return match ? String(match.id) : `platform-name:${encodeURIComponent(platform)}`;
+}
+
+// Pesquisa na IGDB e devolve a lista de jogos (cada um com id, name, platforms, coverImage...).
+export async function searchIgdbGames(query, platformFilter = '') {
+  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '' });
+  return Array.isArray(data?.games) ? data.games : [];
 }
 
 export function loadIgdbFilters() {

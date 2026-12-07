@@ -34,6 +34,7 @@
         <div class="tip-card"><span class="tip-star" aria-hidden="true">✳</span><strong>Uma coleção com história.</strong><p>Guarde cada jogo, cada memória e cada conquista em um só lugar.</p><span class="tip-decoration" aria-hidden="true">✳</span></div>
         <button class="nav-link export-link" id="export-btn"><span class="nav-icon" aria-hidden="true">⇩</span> Exportar coleção</button>
         <button class="nav-link import-link" id="import-btn"><span class="nav-icon" aria-hidden="true">⇧</span> Importar coleção</button>
+        <button class="nav-link import-link" id="covers-btn"><span class="nav-icon" aria-hidden="true">▣</span> Buscar capas</button>
         <input type="file" id="import-file" accept="application/json,.json,text/csv,.csv" hidden>
         <button class="profile account-button" id="account-button" type="button" aria-haspopup="dialog"><span class="avatar" id="account-avatar" aria-hidden="true">R</span><span class="account-copy"><strong id="account-name">Salvar coleção</strong><small id="account-status">Vincule Google ou Apple</small></span><span class="profile-dots" aria-hidden="true">↗</span></button>
       </div>
@@ -97,6 +98,14 @@
     <p class="account-auth-status" id="account-auth-status" aria-live="polite"></p>
   </dialog>
 
+  <dialog class="account-dialog covers-dialog" id="covers-dialog" aria-labelledby="covers-dialog-title">
+    <div class="account-dialog-head"><div><p class="eyebrow">CAPAS DA IGDB</p><h2 id="covers-dialog-title">Buscar capas que faltam<span class="heading-dot" aria-hidden="true">.</span></h2></div><button type="button" class="close-button" id="covers-close" aria-label="Fechar">×</button></div>
+    <p class="account-dialog-copy" id="covers-copy"></p>
+    <div class="covers-progress hidden" id="covers-progress"><div class="covers-track"><i id="covers-bar"></i></div><small id="covers-count" aria-live="polite"></small></div>
+    <div class="covers-pending hidden" id="covers-pending"></div>
+    <div class="covers-actions"><button type="button" class="cancel-button hidden" id="covers-stop">Parar</button><button type="button" class="add-button" id="covers-start">Começar</button></div>
+  </dialog>
+
   <dialog class="account-dialog" id="import-dialog" aria-labelledby="import-dialog-title">
     <form method="dialog">
       <div class="account-dialog-head"><div><p class="eyebrow">IMPORTAR COLEÇÃO</p><h2 id="import-dialog-title">Como importar?<span class="heading-dot" aria-hidden="true">.</span></h2></div><button value="cancel" class="close-button" aria-label="Cancelar importação">×</button></div>
@@ -127,6 +136,15 @@
         <button type="button" class="manual-entry-button" id="manual-entry-button">Prefiro preencher manualmente →</button>
       </section>
       <div class="form-grid hidden" id="manual-game-fields">
+        <div class="cover-field full">
+          <div class="cover-preview" id="cover-preview" aria-hidden="true"></div>
+          <div class="cover-field-copy">
+            <strong>Capa</strong>
+            <small id="cover-status" aria-live="polite"></small>
+            <div class="cover-field-actions"><button type="button" class="cancel-button" id="cover-search">Buscar capa na IGDB</button><button type="button" class="cover-remove" id="cover-remove">Remover capa</button></div>
+          </div>
+        </div>
+        <div class="cover-results full hidden" id="cover-results"></div>
         <label class="field full">Título do jogo *<input id="game-title" required maxlength="200" placeholder="Ex.: The Legend of Zelda: Tears of the Kingdom"></label>
         <label class="field">Plataforma *<select id="game-platform" required><option value="">Selecione...</option></select></label>
         <label class="field">Gênero<input id="game-genre" maxlength="200" placeholder="Ex.: Aventura, RPG"></label>

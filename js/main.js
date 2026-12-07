@@ -1,8 +1,9 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
 import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
+import { bindCoversDialog, choosePendingCover, openCoversDialog, startCovers, stopCovers } from './covers.js';
 import { authenticate, commit, databaseError, initializeDatabase, refreshFromRemote, signOut } from './db.js';
-import { closeDialog, openDialog, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
+import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
 import { notify, render, renderCollection, renderPlatforms, showView } from './render.js';
@@ -93,6 +94,14 @@ function handleClick(event) {
   }
   if ((target = closest(event, '[data-chip]'))) return setActivePlatform(target.dataset.chip);
   if ((target = closest(event, '[data-action]'))) return handleGameAction(target);
+  if ((target = closest(event, '[data-cover-index]'))) return chooseCover(Number(target.dataset.coverIndex));
+  if (closest(event, '#cover-search')) return searchCover();
+  if (closest(event, '#cover-remove')) return removeCover();
+  if ((target = closest(event, '[data-cover-pending]'))) return choosePendingCover(target.dataset.coverPending);
+  if (closest(event, '#covers-btn')) return openCoversDialog();
+  if (closest(event, '#covers-start')) return startCovers();
+  if (closest(event, '#covers-stop')) return stopCovers();
+  if (closest(event, '#covers-close')) return $('#covers-dialog').close();
 
   if (closest(event, '#empty-add')) openDialog(null, state.activeView === 'wishlist');
   if (closest(event, '#add-game-top')) openDialog();
@@ -126,6 +135,7 @@ function handleKeydown(event) {
 }
 
 function bindEvents() {
+  bindCoversDialog();
   $('#account-button').addEventListener('click', () => {
     $('#account-auth-status').textContent = '';
     $('#account-dialog').showModal();

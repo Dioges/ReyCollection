@@ -151,3 +151,14 @@ export function skipRegistered(current, imported, isSameSource) {
   for (const g of imported) (currentIds.has(g.id) || !findDuplicate(others, g) ? games : skipped).push(g);
   return { games, skipped };
 }
+
+// Chave para comparar o título da coleção com o da IGDB: ignora acentos, caixa, pontuação e um "The" inicial
+// ("Legend of Zelda: Echoes of Wisdom", como vem do GameEye, = "The Legend of Zelda: Echoes of Wisdom").
+const titleKey = (title) => normalizeName(String(title ?? '').trim().replace(/^the\s+/i, ''));
+
+// Escolhe, entre os resultados da IGDB, o jogo com o mesmo título e com capa. Devolve null quando não há um
+// resultado claro; nesse caso a pessoa escolhe a capa no formulário.
+export function pickCover(title, results) {
+  const key = titleKey(title);
+  return (results || []).find((r) => isImageId(r?.coverImage) && titleKey(r.name) === key) || null;
+}

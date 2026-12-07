@@ -7,6 +7,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 - Painel com total de jogos, finalizados, em andamento, valor investido e distribuição por plataforma.
 - Cadastro e edição de título, plataforma, mídia (física ou digital), gênero, status, nota, preço, data e observações, com aviso ao cadastrar um jogo que parece repetido.
 - Pesquisa de jogos na IGDB, com filtros por plataforma e gênero.
+- Capas da IGDB: busca no formulário do jogo ou em lote para todos os jogos sem capa (botão **Buscar capas**). Os jogos aparecem como caixas, com a faixa da plataforma em cima.
 - Lista de desejos, filtros da coleção, modo escuro e layout adaptável a celular.
 - Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.
 - Importação do CSV exportado pelo app GameEye (veja abaixo).
@@ -65,7 +66,7 @@ A pesquisa IGDB, tanto no site publicado quanto no desenvolvimento local, usa a 
 
 A aplicação chama essa função para buscar jogos e carregar as opções de filtros. O segredo da Twitch fica no ambiente da função.
 
-Para proteger a cota da IGDB, cada usuário pode fazer até 20 pesquisas por minuto e 300 por dia. O controle fica na função `igdb_consume_search` de `schema.sql`, por isso execute o `schema.sql` antes de publicar a função; sem ele, a pesquisa responde com erro. Pesquisas repetidas nos últimos 10 minutos vêm de um cache da função e não contam no limite. Para mudar os limites, altere os números na função SQL e a mensagem em `supabase/functions/igdb/index.ts`.
+Para proteger a cota da IGDB, cada usuário pode fazer até 20 pesquisas por minuto e 300 por dia. A busca de capas em lote faz no máximo 19 pesquisas por minuto e, se o limite for atingido, espera um minuto antes de continuar; com mais de 300 jogos sem capa, o restante pode ser buscado no dia seguinte (**Continuar a busca**). O controle fica na função `igdb_consume_search` de `schema.sql`, por isso execute o `schema.sql` antes de publicar a função; sem ele, a pesquisa responde com erro. Pesquisas repetidas nos últimos 10 minutos vêm de um cache da função e não contam no limite. Para mudar os limites, altere os números na função SQL e a mensagem em `supabase/functions/igdb/index.ts`.
 
 ## Desenvolvimento local
 
@@ -97,6 +98,7 @@ O código do navegador fica em `js/`, em módulos ES carregados sem etapa de bui
 | `icons.js` | Ícones SVG próprios por tipo de aparelho (console, portátil, híbrido, PC etc.). |
 | `dialog.js` | Formulário de inclusão e edição de jogos. |
 | `analytics.js` | Carrega o Vercel Web Analytics no site publicado (não no servidor local). |
+| `covers.js` | Busca em lote das capas que faltam, no ritmo do limite de pesquisas da IGDB. |
 | `backup.js` | Exportação e importação do backup em JSON e do CSV do GameEye. |
 | `gameye.js` | Leitura do CSV do GameEye e conversão para os jogos da coleção. |
 
