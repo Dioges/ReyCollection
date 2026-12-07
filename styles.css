@@ -44,3 +44,22 @@ body.dark .bought-button{background:#eceef1;color:#1d222a}body.dark .bought-butt
 .delete-button:hover,.delete-button:focus-visible{background:#fbeeee;outline:none}
 body.dark .delete-button{border-color:#5a3a3d;color:#e58b8b}body.dark .delete-button:hover{background:#3a2a2d}
 .collection-tools{margin-top:0}
+/* Seleção de vários jogos (trocar a plataforma em lote) */
+.select-toggle.active{background:#1d222a;border-color:#1d222a;color:var(--accent)}
+.select-mark{position:absolute;top:34px;right:8px;z-index:2;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff;background:#11151c66;color:transparent;font-size:13px;font-weight:700;pointer-events:none;box-shadow:0 2px 8px #0004}
+.game-card.selected .select-mark{background:var(--accent);border-color:var(--accent);color:#17191d}
+.collection-grid.selecting .game-card:hover{transform:none}
+.collection-grid.selecting .game-card:not(.selected) .game-cover{opacity:.78}
+.game-card.selected .game-cover{outline:3px solid var(--accent);outline-offset:2px}
+.collection-grid.list-view .select-mark{top:8px;right:8px}
+.selection-bar{position:sticky;bottom:16px;z-index:5;margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;background:#171b22;color:#fff;border-radius:10px;box-shadow:0 10px 30px #0003}
+.selection-count{font-weight:600;font-size:12px;margin-right:auto}
+.selection-bar .text-button{color:#c6cad0}.selection-bar .text-button:hover{color:#fff}
+.selection-bar .text-button:disabled,.selection-bar .add-button:disabled{opacity:.45;cursor:default;transform:none}
+.selection-bar select{height:36px;max-width:240px;border:1px solid #3a404a;border-radius:7px;background:#232831;color:#fff;padding:0 8px;font-size:12px}
+.selection-bar .add-button{background:var(--accent);color:#17191d}
+.selection-bar .add-button:hover:not(:disabled){background:#f7d675}
+.selection-bar .cancel-button{background:transparent;border-color:#3a404a;color:#c6cad0}
+body.dark .select-toggle.active{background:var(--accent);border-color:var(--accent);color:#17191d}
+body.dark .selection-bar{background:#262c35;border:1px solid #3a404a}
+@media(max-width:560px){.view-toggle{grid-row:1}.select-toggle{grid-column:3;grid-row:2}.selection-bar{display:grid;grid-template-columns:1fr auto;gap:8px}.selection-bar select{grid-column:1/-1;max-width:none;min-width:0}.selection-bar .add-button{margin:0}}

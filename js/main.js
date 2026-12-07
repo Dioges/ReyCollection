@@ -9,6 +9,7 @@ import { searchIgdb } from './igdb.js';
 import { normalizeGames } from './model.js';
 import { readOfflineCopy, registerServiceWorker } from './offline.js';
 import { notify, render, renderCollection, renderPlatforms, showView } from './render.js';
+import { applyBulkPlatform, startSelection, stopSelection, toggleAllVisible, toggleSelected } from './selection.js';
 import { state, VIEWS } from './state.js';
 
 const closest = (event, selector) => event.target.closest(selector);
@@ -47,6 +48,7 @@ function handleGameAction(button) {
   const game = state.games.find((g) => g.id === button.dataset.id);
   if (!game) return;
   if (button.dataset.action === 'edit') openDialog(game);
+  if (button.dataset.action === 'select') toggleSelected(game.id);
   // Comprei!: abre o formulário para registrar a compra (data e valor); o jogo só muda ao salvar.
   if (button.dataset.action === 'bought' && game.wishlist) openDialog(game, false, { purchase: true });
   if (button.dataset.action === 'delete') deleteGame(game);
@@ -61,7 +63,7 @@ function setActivePlatform(platform) {
 // Um único listener trata os cliques de toda a página (inclusive em elementos recriados pelo render).
 // Sem conexão, a coleção fica só para leitura: as ações que gravam avisam antes de abrir qualquer janela.
 // (Abrir um jogo continua possível, para ver os detalhes; salvar é bloqueado em commit.)
-const WRITE_ACTIONS = '#add-game-top, #add-wishlist, #empty-add, #delete-game, [data-action="bought"], [data-tool="import"], [data-tool="covers"], [data-cover-pending]';
+const WRITE_ACTIONS = '#add-game-top, #add-wishlist, #empty-add, #delete-game, [data-action="bought"], [data-tool="import"], [data-tool="covers"], [data-cover-pending], #select-toggle, #bulk-apply';
 
 function handleClick(event) {
   let target;
@@ -105,6 +107,11 @@ function handleClick(event) {
     if (game) deleteGame(game);
     return;
   }
+  // Seleção de vários jogos da coleção.
+  if (closest(event, '#select-toggle')) return state.selecting ? stopSelection() : startSelection();
+  if (closest(event, '#select-cancel')) return stopSelection();
+  if (closest(event, '#select-all')) return toggleAllVisible();
+  if (closest(event, '#bulk-apply')) return applyBulkPlatform();
   if (closest(event, '#covers-start')) return startCovers();
   if (closest(event, '#covers-stop')) return stopCovers();
   if (closest(event, '#covers-close')) return $('#covers-dialog').close();
@@ -132,7 +139,10 @@ function handleKeydown(event) {
     showView('colecao');
     $('#search-input').focus();
   }
-  if (event.key === 'Escape') setSidebarOpen(false);
+  if (event.key === 'Escape') {
+    setSidebarOpen(false);
+    if (state.selecting && !document.querySelector('dialog[open]')) stopSelection();
+  }
 }
 
 function bindEvents() {

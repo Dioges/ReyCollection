@@ -10,6 +10,7 @@ Aplicação web para organizar uma coleção pessoal de jogos. A interface é es
 - Capas da IGDB: busca no formulário do jogo ou em lote para todos os jogos sem capa (**Buscar capas**, na janela do perfil). Os jogos aparecem como caixas, com a faixa da plataforma em cima.
 - Lista de desejos com o botão **Comprei!**, que registra a data e o valor da compra e leva o jogo para a coleção. Jogos que você já tem não voltam para a lista de desejos.
 - Filtros da coleção, modo escuro e layout adaptável a celular.
+- Troca de plataforma em lote: o botão ☑ da coleção liga a seleção; marque os jogos (ou **Selecionar todos**, que respeita os filtros), escolha a nova plataforma e clique em **Trocar plataforma**. O aviso oferece **Desfazer**. Ajuda a juntar nomes que vieram diferentes de uma importação.
 - Backup em JSON para exportar a coleção e importá-la, mesclando com a atual ou substituindo-a.
 - Importação do CSV exportado pelo app GameEye (veja abaixo).
 - Banco Postgres no Supabase, com isolamento das coleções por sessão e políticas RLS.

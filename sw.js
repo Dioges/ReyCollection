@@ -35,6 +35,7 @@ const SHELL = [
   '/js/offline.js',
   '/js/platforms.js',
   '/js/render.js',
+  '/js/selection.js',
   '/js/state.js',
 ];
 const SUPABASE_LIBRARY = /^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+\//;

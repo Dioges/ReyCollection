@@ -61,15 +61,20 @@ function coverMarkup(g) {
 
 // Jogos da coleção: status e nota. Desejos: botão "Comprei!", que leva o jogo para a coleção.
 // Um jogo que você já tem não volta para a lista de desejos.
-function card(g) {
+// Com selectable (modo de seleção da coleção), o clique marca o jogo em vez de abrir a edição.
+function card(g, selectable = false) {
   const id = esc(g.id);
+  const selected = selectable && state.selected.has(g.id);
   const rating = hasRating(g) ? `<span aria-hidden="true">★</span> ${esc(g.rating)}` : 'Sem nota';
   const bottom = g.wishlist
     ? `<button type="button" class="bought-button" data-action="bought" data-id="${id}"><span aria-hidden="true">✓</span> Comprei!</button>`
     : `<span class="status-badge status-${esc(slug(g.status))}">${esc(g.status)}</span><span class="card-rating">${rating}</span>`;
   // O cartão inteiro abre a edição: um botão transparente cobre o cartão (o "Comprei!" fica por cima dele).
-  return `<article class="game-card" data-id="${id}">`
-    + `<button type="button" class="card-open" data-action="edit" data-id="${id}" aria-label="${g.wishlist ? 'Editar desejo' : 'Editar jogo'}: ${esc(g.title)}"></button>`
+  const open = selectable
+    ? `<button type="button" class="card-open" data-action="select" data-id="${id}" aria-pressed="${selected}" aria-label="Selecionar: ${esc(g.title)}"></button>`
+      + '<span class="select-mark" aria-hidden="true">✓</span>'
+    : `<button type="button" class="card-open" data-action="edit" data-id="${id}" aria-label="${g.wishlist ? 'Editar desejo' : 'Editar jogo'}: ${esc(g.title)}"></button>`;
+  return `<article class="game-card${selected ? ' selected' : ''}" data-id="${id}">${open}`
     + `${coverMarkup(g)}<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
     + `<div class="game-meta">${esc(g.platform)}${g.digital ? ' · Digital' : ''}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
     + `<div class="game-bottom">${bottom}</div></div></article>`;
@@ -132,7 +137,7 @@ function renderHome() {
   // Cinco, uma linha inteira na tela larga; em telas menores o CSS esconde os que sobram da linha.
   const recent = owned().sort(newestFirst).slice(0, 5);
   $('#recent-grid').innerHTML = recent.length
-    ? recent.map(card).join('')
+    ? recent.map((g) => card(g)).join('')
     : empty('Sua coleção começa aqui', 'Adicione seu primeiro jogo e comece a organizar suas aventuras.', 'Adicionar jogo');
   renderWishlistPreview();
 }
@@ -168,7 +173,7 @@ const SORTERS = {
   value: (a, b) => Number(b.price || 0) - Number(a.price || 0),
 };
 
-function getFiltered() {
+export function visibleGames() {
   const query = lower($('#search-input').value.trim());
   const status = $('#status-filter').value;
   const genreFilter = lower($('#collection-genre-filter').value);
@@ -180,9 +185,27 @@ function getFiltered() {
   return result.sort(SORTERS[$('#sort-select').value] || newestFirst);
 }
 
+// Barra do modo de seleção: quantos jogos estão marcados e se "Selecionar todos" vira "Limpar seleção".
+// Jogos que deixaram a coleção (excluídos em outro dispositivo, por exemplo) saem da seleção.
+function renderSelectionBar(visible) {
+  const ownedIds = new Set(owned().map((g) => g.id));
+  [...state.selected].forEach((id) => { if (!ownedIds.has(id)) state.selected.delete(id); });
+  const toggle = $('#select-toggle');
+  toggle.classList.toggle('active', state.selecting);
+  toggle.setAttribute('aria-pressed', String(state.selecting));
+  $('#selection-bar').classList.toggle('hidden', !state.selecting);
+  if (!state.selecting) return;
+  const count = state.selected.size;
+  $('#selection-count').textContent = count ? `${count} ${count === 1 ? 'jogo selecionado' : 'jogos selecionados'}` : 'Escolha os jogos';
+  const allVisible = visible.length > 0 && visible.every((g) => state.selected.has(g.id));
+  $('#select-all').textContent = allVisible ? 'Limpar seleção' : 'Selecionar todos';
+  $('#select-all').disabled = !visible.length;
+  $('#bulk-apply').disabled = !count;
+}
+
 export function renderCollection() {
   updateCollectionFilterOptions();
-  const visible = getFiltered();
+  const visible = visibleGames();
   const ownedCount = owned().length;
   $('#collection-count').textContent = visible.length;
   $('#collection-count-label').textContent = visible.length === 1 ? 'jogo exibido' : 'jogos exibidos';
@@ -192,15 +215,17 @@ export function renderCollection() {
     .join('');
   const grid = $('#collection-grid');
   grid.classList.toggle('list-view', state.listView);
+  grid.classList.toggle('selecting', state.selecting);
+  renderSelectionBar(visible);
   grid.innerHTML = visible.length
-    ? visible.map(card).join('')
+    ? visible.map((g) => card(g, state.selecting)).join('')
     : empty('Nenhum jogo encontrado', ownedCount ? 'Tente ajustar os filtros ou a busca.' : 'Adicione seu primeiro jogo para começar sua coleção.', 'Adicionar jogo');
 }
 
 function renderWishlist() {
   const list = wishes().sort(newestFirst);
   $('#wishlist-grid').innerHTML = list.length
-    ? list.map(card).join('')
+    ? list.map((g) => card(g)).join('')
     : empty('Sua lista está esperando por você', 'Salve aqui os jogos que quer conhecer em breve.', 'Adicionar desejo');
 }
 
@@ -214,6 +239,11 @@ export function render() {
 
 export function showView(view) {
   state.activeView = view;
+  // A seleção vale só para a tela da coleção.
+  if (view !== 'colecao') {
+    state.selecting = false;
+    state.selected.clear();
+  }
   $$('.view-section').forEach((section) => section.classList.toggle('hidden', section.id !== `view-${view}`));
   $$('.nav-link[data-view]').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
   $('#breadcrumb-current').textContent = VIEW_TITLES[view];
