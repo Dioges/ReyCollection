@@ -1,6 +1,6 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
 import { exportBackup, importBackup } from './backup.js';
-import { authenticate, commit, databaseError, initializeDatabase, signOut } from './db.js';
+import { authenticate, commit, databaseError, initializeDatabase, refreshFromRemote, signOut } from './db.js';
 import { closeDialog, openDialog, selectIgdbGame, showManualFields, submitGameForm } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
@@ -137,6 +137,11 @@ function bindEvents() {
   $('#collection-platform-filter').addEventListener('change', (event) => setActivePlatform(event.target.value));
   ['#collection-genre-filter', '#status-filter', '#sort-select']
     .forEach((selector) => $(selector).addEventListener('change', renderCollection));
+
+  // Ao voltar para a aba, busca alterações feitas em outro dispositivo.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshFromRemote();
+  });
 
   // Voltar/avançar do navegador troca de tela (showView grava a tela atual no #hash da URL).
   window.addEventListener('hashchange', () => {

@@ -286,3 +286,31 @@ export async function commit(mutate, { changed = [], deleted = [], replace = fal
   render();
   return false;
 }
+
+const REFRESH_INTERVAL = 5000;
+let lastRefresh = 0;
+
+// Relê a coleção do banco (ex.: ao voltar para a aba) e mostra alterações feitas em outro dispositivo.
+// Roda na fila de gravação, para não competir com uma gravação em andamento; alterações locais ainda não
+// confirmadas são reaplicadas sobre a versão nova, como na resolução de conflitos.
+export function refreshFromRemote() {
+  if (!ready || !client || Date.now() - lastRefresh < REFRESH_INTERVAL) return Promise.resolve(false);
+  lastRefresh = Date.now();
+  const pending = saveQueue.then(async () => {
+    const { data } = await client.auth.getSession();
+    const userId = data.session?.user.id;
+    if (!userId) return false;
+    const row = await fetchRemote(userId);
+    if (!row || row.updated_at === remoteVersion) return false;
+    remoteVersion = row.updated_at;
+    state.games = applyLocalChanges(normalizeGames(row.games), state.games, changedIds, deletedIds);
+    render();
+    notify('A coleção foi atualizada com alterações de outro dispositivo.');
+    return true;
+  }).catch((error) => {
+    console.error('refreshFromRemote', error); // sem rede, por exemplo: tenta de novo na próxima volta à aba
+    return false;
+  });
+  saveQueue = pending;
+  return pending;
+}
