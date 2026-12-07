@@ -16,32 +16,32 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#inicio" aria-label="Rey Collection, início">
-        <span class="brand-mark">R<span>✳</span></span>
+        <span class="brand-mark" aria-hidden="true">R<span>✳</span></span>
         <span class="brand-copy"><strong>rey<span>.</span></strong><small>GAME COLLECTION</small></span>
       </a>
 
       <div class="side-label">MENU</div>
       <nav class="main-nav" aria-label="Navegação principal">
-        <a class="nav-link active" href="#inicio" data-view="inicio"><span class="nav-icon">⌂</span> Visão geral</a>
-        <a class="nav-link" href="#colecao" data-view="colecao"><span class="nav-icon">▦</span> Minha coleção <span class="nav-count" id="nav-count">0</span></a>
-        <a class="nav-link" href="#wishlist" data-view="wishlist"><span class="nav-icon">♡</span> Lista de desejos</a>
+        <a class="nav-link active" href="#inicio" data-view="inicio"><span class="nav-icon" aria-hidden="true">⌂</span> Visão geral</a>
+        <a class="nav-link" href="#colecao" data-view="colecao"><span class="nav-icon" aria-hidden="true">▦</span> Minha coleção <span class="nav-count" id="nav-count">0</span></a>
+        <a class="nav-link" href="#wishlist" data-view="wishlist"><span class="nav-icon" aria-hidden="true">♡</span> Lista de desejos</a>
       </nav>
 
       <div class="side-label platform-label">PLATAFORMAS <button class="text-button" id="clear-platform" title="Limpar filtro">Limpar</button></div>
       <div class="platform-list" id="platform-list"></div>
 
       <div class="sidebar-bottom">
-        <div class="tip-card"><span class="tip-star">✳</span><strong>Uma coleção com história.</strong><p>Guarde cada jogo, cada memória e cada conquista em um só lugar.</p><span class="tip-decoration">✳</span></div>
-        <button class="nav-link export-link" id="export-btn"><span class="nav-icon">⇩</span> Exportar coleção</button>
-        <button class="nav-link import-link" id="import-btn"><span class="nav-icon">⇧</span> Importar backup</button>
+        <div class="tip-card"><span class="tip-star" aria-hidden="true">✳</span><strong>Uma coleção com história.</strong><p>Guarde cada jogo, cada memória e cada conquista em um só lugar.</p><span class="tip-decoration" aria-hidden="true">✳</span></div>
+        <button class="nav-link export-link" id="export-btn"><span class="nav-icon" aria-hidden="true">⇩</span> Exportar coleção</button>
+        <button class="nav-link import-link" id="import-btn"><span class="nav-icon" aria-hidden="true">⇧</span> Importar backup</button>
         <input type="file" id="import-file" accept="application/json,.json" hidden>
-        <button class="profile account-button" id="account-button" type="button" aria-haspopup="dialog"><span class="avatar" id="account-avatar">R</span><span class="account-copy"><strong id="account-name">Salvar coleção</strong><small id="account-status">Vincule Google ou Apple</small></span><span class="profile-dots" aria-hidden="true">↗</span></button>
+        <button class="profile account-button" id="account-button" type="button" aria-haspopup="dialog"><span class="avatar" id="account-avatar" aria-hidden="true">R</span><span class="account-copy"><strong id="account-name">Salvar coleção</strong><small id="account-status">Vincule Google ou Apple</small></span><span class="profile-dots" aria-hidden="true">↗</span></button>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
-        <div class="breadcrumbs"><span>Minha biblioteca</span><span class="crumb-slash">/</span><strong id="breadcrumb-current">Visão geral</strong></div>
+        <div class="breadcrumbs"><span>Minha biblioteca</span><span class="crumb-slash" aria-hidden="true">/</span><strong id="breadcrumb-current">Visão geral</strong></div>
         <div class="top-actions">
           <button class="icon-button menu-toggle" id="menu-toggle" aria-label="Abrir menu">☰</button>
           <button class="icon-button" id="theme-toggle" title="Alternar tema" aria-label="Alternar tema">◐</button>
@@ -52,54 +52,54 @@
 
       <div class="page-wrap">
         <section class="view-section" id="view-inicio">
-          <div class="welcome-row"><div><p class="eyebrow"><span class="live-dot"></span> SUA BIBLIOTECA, DO SEU JEITO</p><h1>Olá, colecionador<span class="wave">✳</span></h1><p class="welcome-sub">Cada jogo tem uma história. Este é o lugar para guardar a sua.</p></div></div>
+          <div class="welcome-row"><div><p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> SUA BIBLIOTECA, DO SEU JEITO</p><h1>Olá, colecionador<span class="wave" aria-hidden="true">✳</span></h1><p class="welcome-sub">Cada jogo tem uma história. Este é o lugar para guardar a sua.</p></div></div>
           <div class="stats-grid">
-            <article class="stat-card stat-total"><div class="stat-top"><span>Total de jogos</span><span class="stat-icon">▦</span></div><div class="stat-value" id="stat-total">0</div><div class="stat-foot"><span class="stat-note">na sua coleção</span><span class="stat-accent">✳</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span>Jogos finalizados</span><span class="stat-icon green">✓</span></div><div class="stat-value" id="stat-finished">0</div><div class="stat-foot"><span class="stat-note">histórias concluídas</span><div class="mini-progress"><span id="finished-progress"></span></div></div></article>
-            <article class="stat-card"><div class="stat-top"><span>Em andamento</span><span class="stat-icon orange">◷</span></div><div class="stat-value" id="stat-playing">0</div><div class="stat-foot"><span class="stat-note">jogando agora</span><span class="foot-arrow">↗</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span>Valor investido</span><span class="stat-icon purple">R$</span></div><div class="stat-value stat-currency" id="stat-value">R$ 0</div><div class="stat-foot"><span class="stat-note">em jogos físicos e digitais</span><span class="foot-arrow">↗</span></div></article>
+            <article class="stat-card stat-total"><div class="stat-top"><span>Total de jogos</span><span class="stat-icon" aria-hidden="true">▦</span></div><div class="stat-value" id="stat-total">0</div><div class="stat-foot"><span class="stat-note">na sua coleção</span><span class="stat-accent" aria-hidden="true">✳</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Jogos finalizados</span><span class="stat-icon green" aria-hidden="true">✓</span></div><div class="stat-value" id="stat-finished">0</div><div class="stat-foot"><span class="stat-note">histórias concluídas</span><div class="mini-progress"><span id="finished-progress"></span></div></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Em andamento</span><span class="stat-icon orange" aria-hidden="true">◷</span></div><div class="stat-value" id="stat-playing">0</div><div class="stat-foot"><span class="stat-note">jogando agora</span><span class="foot-arrow" aria-hidden="true">↗</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span>Valor investido</span><span class="stat-icon purple" aria-hidden="true">R$</span></div><div class="stat-value stat-currency" id="stat-value">R$ 0</div><div class="stat-foot"><span class="stat-note">em jogos físicos e digitais</span><span class="foot-arrow" aria-hidden="true">↗</span></div></article>
           </div>
 
           <section class="collection-section">
-            <div class="section-heading"><div><p class="eyebrow">FEITO PARA VOCÊ</p><h2>Adicionados recentemente <span class="heading-dot">.</span></h2></div><button class="see-all" data-go="colecao">Ver coleção completa <span>→</span></button></div>
+            <div class="section-heading"><div><p class="eyebrow">FEITO PARA VOCÊ</p><h2>Adicionados recentemente <span class="heading-dot" aria-hidden="true">.</span></h2></div><button class="see-all" data-go="colecao">Ver coleção completa <span aria-hidden="true">→</span></button></div>
             <div class="game-grid" id="recent-grid"></div>
           </section>
 
           <section class="bottom-grid">
-            <article class="panel platform-panel"><div class="panel-heading"><div><p class="eyebrow">SUA PRATELEIRA</p><h2>Por plataforma</h2></div><span class="panel-icon">▤</span></div><div id="platform-summary" class="platform-summary"></div></article>
-            <article class="panel wishlist-panel"><div class="panel-heading"><div><p class="eyebrow">NO RADAR</p><h2>Lista de desejos</h2></div><button class="see-all small-see" data-go="wishlist">Ver lista <span>→</span></button></div><div id="wishlist-preview"></div></article>
+            <article class="panel platform-panel"><div class="panel-heading"><div><p class="eyebrow">SUA PRATELEIRA</p><h2>Por plataforma</h2></div><span class="panel-icon" aria-hidden="true">▤</span></div><div id="platform-summary" class="platform-summary"></div></article>
+            <article class="panel wishlist-panel"><div class="panel-heading"><div><p class="eyebrow">NO RADAR</p><h2>Lista de desejos</h2></div><button class="see-all small-see" data-go="wishlist">Ver lista <span aria-hidden="true">→</span></button></div><div id="wishlist-preview"></div></article>
           </section>
         </section>
 
         <section class="view-section hidden" id="view-colecao">
-          <div class="collection-title"><div><p class="eyebrow">SEU ACERVO PESSOAL</p><h1>Minha coleção<span class="heading-dot">.</span></h1><p class="welcome-sub">Todos os seus jogos, organizados em um só lugar.</p></div><div class="collection-total"><strong id="collection-count">0</strong><span id="collection-count-label">jogos exibidos</span></div></div>
-          <div class="toolbar"><label class="search-box"><span>⌕</span><input id="search-input" type="search" placeholder="Buscar por título, gênero ou plataforma..." autocomplete="off"><kbd id="search-shortcut">Ctrl K</kbd></label><div class="toolbar-controls"><select id="collection-platform-filter" aria-label="Filtrar jogos da coleção por plataforma"><option value="">Todas as plataformas</option></select><select id="collection-genre-filter" aria-label="Filtrar jogos da coleção por gênero"><option value="">Todos os gêneros</option></select><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="Quero jogar">Quero jogar</option><option value="Jogando">Jogando</option><option value="Finalizado">Finalizado</option><option value="Pausado">Pausado</option></select><select id="sort-select" aria-label="Ordenar jogos"><option value="recent">Mais recentes</option><option value="title">Título A–Z</option><option value="rating">Melhor avaliados</option><option value="value">Maior valor</option></select><button class="view-toggle" id="view-toggle" title="Alternar visualização" aria-label="Alternar visualização">☷</button></div></div>
+          <div class="collection-title"><div><p class="eyebrow">SEU ACERVO PESSOAL</p><h1>Minha coleção<span class="heading-dot" aria-hidden="true">.</span></h1><p class="welcome-sub">Todos os seus jogos, organizados em um só lugar.</p></div><div class="collection-total"><strong id="collection-count">0</strong><span id="collection-count-label">jogos exibidos</span></div></div>
+          <div class="toolbar"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Buscar por título, gênero ou plataforma..." autocomplete="off"><kbd id="search-shortcut">Ctrl K</kbd></label><div class="toolbar-controls"><select id="collection-platform-filter" aria-label="Filtrar jogos da coleção por plataforma"><option value="">Todas as plataformas</option></select><select id="collection-genre-filter" aria-label="Filtrar jogos da coleção por gênero"><option value="">Todos os gêneros</option></select><select id="status-filter" aria-label="Filtrar por status"><option value="">Todos os status</option><option value="Quero jogar">Quero jogar</option><option value="Jogando">Jogando</option><option value="Finalizado">Finalizado</option><option value="Pausado">Pausado</option></select><select id="sort-select" aria-label="Ordenar jogos"><option value="recent">Mais recentes</option><option value="title">Título A–Z</option><option value="rating">Melhor avaliados</option><option value="value">Maior valor</option></select><button class="view-toggle" id="view-toggle" title="Alternar visualização" aria-label="Alternar visualização">☷</button></div></div>
           <div class="filter-chips" id="filter-chips"></div>
           <div class="game-grid collection-grid" id="collection-grid"></div>
         </section>
 
         <section class="view-section hidden" id="view-wishlist">
-          <div class="collection-title"><div><p class="eyebrow">PRÓXIMAS AVENTURAS</p><h1>Lista de desejos<span class="heading-dot">.</span></h1><p class="welcome-sub">Jogos que já estão na sua mira.</p></div><button class="add-button" id="add-wishlist"><span>＋</span> Adicionar desejo</button></div>
+          <div class="collection-title"><div><p class="eyebrow">PRÓXIMAS AVENTURAS</p><h1>Lista de desejos<span class="heading-dot" aria-hidden="true">.</span></h1><p class="welcome-sub">Jogos que já estão na sua mira.</p></div><button class="add-button" id="add-wishlist"><span aria-hidden="true">＋</span> Adicionar desejo</button></div>
           <div class="game-grid wishlist-grid" id="wishlist-grid"></div>
         </section>
       </div>
-      <footer class="footer"><span>REY COLLECTION <span class="footer-dot">✳</span></span><span>Feito para quem ama jogar.</span><span id="save-status">Conectando ao banco de dados…</span></footer>
+      <footer class="footer"><span>REY COLLECTION <span class="footer-dot" aria-hidden="true">✳</span></span><span>Feito para quem ama jogar.</span><span id="save-status">Conectando ao banco de dados…</span></footer>
     </main>
   </div>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
 
   <dialog class="account-dialog" id="account-dialog" aria-labelledby="account-dialog-title">
-    <div class="account-dialog-head"><div><p class="eyebrow">SUA CONTA</p><h2 id="account-dialog-title">Acesse sua coleção<span class="heading-dot">.</span></h2></div><button type="button" class="close-button" id="account-dialog-close" aria-label="Fechar">×</button></div>
+    <div class="account-dialog-head"><div><p class="eyebrow">SUA CONTA</p><h2 id="account-dialog-title">Acesse sua coleção<span class="heading-dot" aria-hidden="true">.</span></h2></div><button type="button" class="close-button" id="account-dialog-close" aria-label="Fechar">×</button></div>
     <p class="account-dialog-copy" id="account-dialog-copy">Vincule sua coleção atual a uma conta para acessá-la em outros dispositivos. Se já possui uma conta, entre nela e seus jogos serão combinados.</p>
     <div class="account-provider-group signed-in-group hidden" id="signed-in-group"><strong id="signed-in-label">Conta conectada</strong><button type="button" class="provider-button sign-out-button" id="sign-out-button">Sair da conta</button></div>
-    <div class="account-provider-group" id="link-group"><strong>Vincular esta coleção</strong><button type="button" class="provider-button" data-auth-action="link" data-provider="google"><span class="provider-mark google-mark">G</span> Continuar com Google</button><button type="button" class="provider-button" data-auth-action="link" data-provider="apple"><span class="provider-mark apple-mark">A</span> Continuar com Apple</button></div>
-    <div class="account-provider-group existing-account" id="signin-group"><strong>Já tem uma conta?</strong><button type="button" class="provider-button" data-auth-action="signin" data-provider="google"><span class="provider-mark google-mark">G</span> Entrar com Google</button><button type="button" class="provider-button" data-auth-action="signin" data-provider="apple"><span class="provider-mark apple-mark">A</span> Entrar com Apple</button></div>
+    <div class="account-provider-group" id="link-group"><strong>Vincular esta coleção</strong><button type="button" class="provider-button" data-auth-action="link" data-provider="google"><span class="provider-mark google-mark" aria-hidden="true">G</span> Continuar com Google</button><button type="button" class="provider-button" data-auth-action="link" data-provider="apple"><span class="provider-mark apple-mark" aria-hidden="true">A</span> Continuar com Apple</button></div>
+    <div class="account-provider-group existing-account" id="signin-group"><strong>Já tem uma conta?</strong><button type="button" class="provider-button" data-auth-action="signin" data-provider="google"><span class="provider-mark google-mark" aria-hidden="true">G</span> Entrar com Google</button><button type="button" class="provider-button" data-auth-action="signin" data-provider="apple"><span class="provider-mark apple-mark" aria-hidden="true">A</span> Entrar com Apple</button></div>
     <p class="account-auth-status" id="account-auth-status" aria-live="polite"></p>
   </dialog>
 
   <dialog class="game-dialog" id="game-dialog" aria-labelledby="dialog-title">
     <form id="game-form">
-      <div class="dialog-head"><div><p class="eyebrow" id="dialog-eyebrow">SUA PRÓXIMA AVENTURA</p><h2 id="dialog-title">Adicionar jogo<span class="heading-dot">.</span></h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Fechar">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow" id="dialog-eyebrow">SUA PRÓXIMA AVENTURA</p><h2 id="dialog-title">Adicionar jogo<span class="heading-dot" aria-hidden="true">.</span></h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Fechar">×</button></div>
       <input type="hidden" id="game-id">
       <section class="igdb-search-step" id="igdb-search-step">
         <p class="search-intro">Encontre um jogo na base da IGDB e aproveite os dados para preencher seu cadastro.</p>
@@ -122,9 +122,9 @@
         <label class="field">Valor pago (R$)<input id="game-price" type="number" min="0" step="0.01" placeholder="0,00"></label>
         <label class="field">Data de aquisição<input id="game-date" type="date"></label>
         <label class="field full">Observações<textarea id="game-notes" rows="3" maxlength="500" placeholder="Edição, condição, onde comprou ou uma memória especial..."></textarea></label>
-        <label class="check-field full"><input id="game-wishlist" type="checkbox"><span class="checkmark"></span> Adicionar à lista de desejos</label>
+        <label class="check-field full"><input id="game-wishlist" type="checkbox"><span class="checkmark" aria-hidden="true"></span> Adicionar à lista de desejos</label>
       </div>
-      <div class="dialog-actions hidden" id="manual-dialog-actions"><button type="button" class="cancel-button" id="cancel-dialog">Cancelar</button><button type="submit" class="add-button"><span>＋</span> <span id="submit-label">Adicionar à coleção</span></button></div>
+      <div class="dialog-actions hidden" id="manual-dialog-actions"><button type="button" class="cancel-button" id="cancel-dialog">Cancelar</button><button type="submit" class="add-button"><span aria-hidden="true">＋</span> <span id="submit-label">Adicionar à coleção</span></button></div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

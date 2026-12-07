@@ -190,7 +190,7 @@ function renderIgdbResults() {
   list.innerHTML = results.map((game, index) => {
     const image = isImageId(game.coverImage)
       ? `<img src="https://images.igdb.com/igdb/image/upload/t_cover_small/${game.coverImage}.jpg" alt="" loading="lazy">`
-      : '<div class="igdb-result-placeholder">✳</div>';
+      : '<div class="igdb-result-placeholder" aria-hidden="true">✳</div>';
     const year = game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : '';
     const platforms = (game.platforms || []).slice(0, 3).join(', ');
     const details = [year, platforms].filter(Boolean).map(esc).join(' · ') || 'Plataforma não informada';

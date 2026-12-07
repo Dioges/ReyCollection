@@ -33,16 +33,16 @@ function coverMarkup(g) {
     ? `<img class="game-cover-image" src="https://images.igdb.com/igdb/image/upload/t_cover_big/${g.coverImage}.jpg" alt="Capa de ${esc(g.title)}" loading="lazy">`
     : '';
   return `<div class="game-cover" style="background:linear-gradient(145deg,${p[0]},${p[2]} 75%)">${image}`
-    + `<div class="cover-art" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
-    + `<span class="art-ghost">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb"></i><i class="art-line"></i></div>`
-    + `<span class="cover-label">${esc(g.platform)}</span>`
-    + (g.wishlist ? '<span class="wishlist-ribbon">♡</span>' : '')
-    + `<span class="cover-title">${esc(shortTitle(g.title))}</span></div>`;
+    + `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
+    + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
+    + `<span class="cover-label" aria-hidden="true">${esc(g.platform)}</span>`
+    + (g.wishlist ? '<span class="wishlist-ribbon" role="img" aria-label="Na lista de desejos">♡</span>' : '')
+    + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span></div>`;
 }
 
 function card(g) {
   const id = esc(g.id);
-  const rating = hasRating(g) ? `<span>★</span> ${esc(g.rating)}` : 'Sem nota';
+  const rating = hasRating(g) ? `<span aria-hidden="true">★</span> ${esc(g.rating)}` : 'Sem nota';
   return `<article class="game-card" data-id="${id}">${coverMarkup(g)}`
     + `<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
     + `<div class="game-meta">${esc(g.platform)}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
@@ -57,8 +57,8 @@ function card(g) {
 
 // Textos fixos do próprio app (não recebem dados do usuário).
 function empty(title, copy, button = '') {
-  const action = button ? `<button class="add-button" id="empty-add"><span>＋</span> ${button}</button>` : '';
-  return `<div class="empty-state"><div class="empty-icon">✳</div><h3>${title}</h3><p>${copy}</p>${action}</div>`;
+  const action = button ? `<button class="add-button" id="empty-add"><span aria-hidden="true">＋</span> ${button}</button>` : '';
+  return `<div class="empty-state"><div class="empty-icon" aria-hidden="true">✳</div><h3>${title}</h3><p>${copy}</p>${action}</div>`;
 }
 
 function renderStats() {
@@ -83,13 +83,13 @@ export function renderPlatforms() {
 
   $('#platform-list').innerHTML = ranking.length
     ? ranking.map(([platform, count]) => `<button class="nav-link platform-link ${state.activePlatform === platform ? 'active' : ''}" data-platform="${esc(platform)}">`
-      + `<span class="platform-symbol">${platformBadge(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
+      + `<span class="platform-symbol" aria-hidden="true">${platformBadge(platform)}</span> ${esc(platform)}<span class="platform-number">${count}</span></button>`).join('')
     : '<div style="font-size:12px;color:#737983;padding:8px 12px">Adicione jogos para ver plataformas.</div>';
 
   $('#platform-summary').innerHTML = ranking.length
     ? ranking.slice(0, 4).map(([platform, count], i) => {
       const percent = Math.round((count / list.length) * 100);
-      return `<div class="platform-row"><span class="platform-logo">${platformBadge(platform)}</span><div>`
+      return `<div class="platform-row"><span class="platform-logo" aria-hidden="true">${platformBadge(platform)}</span><div>`
         + `<div class="platform-info"><span>${esc(platform)}</span><span>${count} ${count === 1 ? 'jogo' : 'jogos'}</span></div>`
         + `<div class="platform-track"><i style="width:${percent}%;background:${PLATFORM_BAR_COLORS[i]}"></i></div></div>`
         + `<span class="platform-count">${percent}%</span></div>`;
@@ -102,8 +102,8 @@ function renderWishlistPreview() {
   $('#wishlist-preview').innerHTML = preview.length
     ? `<div class="wishlist-preview-list">${preview.map((g) => {
       const p = paletteOf(g);
-      return `<div class="wishlist-preview-item"><div class="wish-thumb" style="background:linear-gradient(145deg,${p[0]},${p[2]})">${esc(platformBadge(g.platform))}</div>`
-        + `<div class="wish-text"><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></div><span class="wish-heart">♡</span></div>`;
+      return `<div class="wishlist-preview-item"><div class="wish-thumb" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]},${p[2]})">${esc(platformBadge(g.platform))}</div>`
+        + `<div class="wish-text"><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></div><span class="wish-heart" aria-hidden="true">♡</span></div>`;
     }).join('')}</div>`
     : '<div class="wishlist-empty">Ainda não há jogos na sua lista. Adicione o próximo que você quer jogar.</div>';
 }

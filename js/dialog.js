@@ -10,7 +10,7 @@ import { state } from './state.js';
 // Jogo da IGDB escolhido no formulário (ou o vínculo IGDB do jogo em edição).
 let selectedIgdbGame = null;
 
-const heading = (text) => `${text}<span class="heading-dot">.</span>`;
+const heading = (text) => `${text}<span class="heading-dot" aria-hidden="true">.</span>`;
 
 // Seleciona a plataforma no formulário, criando a opção se ela não estiver na lista fixa
 // (ex.: "Super Nintendo" vindo da IGDB); sem isso o campo obrigatório ficava vazio na edição.

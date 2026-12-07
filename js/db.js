@@ -117,7 +117,7 @@ function renderAccount() {
 
   // Com conta conectada, a janela mostra só a conta e o botão Sair. Vincular ou entrar em outra conta
   // a partir dela misturaria as coleções. Sem conta, não há Sair: a coleção anônima ficaria inacessível.
-  $('#account-dialog-title').innerHTML = `${anonymous ? 'Acesse sua coleção' : 'Sua conta'}<span class="heading-dot">.</span>`;
+  $('#account-dialog-title').innerHTML = `${anonymous ? 'Acesse sua coleção' : 'Sua conta'}<span class="heading-dot" aria-hidden="true">.</span>`;
   $('#account-dialog-copy').textContent = anonymous
     ? 'Vincule sua coleção atual a uma conta para acessá-la em outros dispositivos. Se já possui uma conta, entre nela e seus jogos serão combinados.'
     : 'Sua coleção está salva nesta conta e pode ser acessada em outros dispositivos. Ao sair, este navegador começa uma coleção nova e vazia.';
