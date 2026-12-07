@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, mergeByNewest, mergeImport, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, findDuplicate, mergeByNewest, mergeImport, normalizeGame, normalizeGames, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -56,6 +56,17 @@ test('mergeImport adiciona novos, atualiza só versões mais recentes e não apa
   assert.deepEqual(result.added, ['n']);
   assert.deepEqual(result.updated, ['a']);
   assert.deepEqual(mergeImport(current, [game('c')]).added, []);
+});
+
+test('findDuplicate acha o mesmo jogo na mesma plataforma', () => {
+  const games = [
+    game('a', { title: 'Pokémon Red', platform: 'Game Boy' }),
+    game('b', { title: 'Hades', platform: 'PC', igdbId: 113112 }),
+  ];
+  assert.equal(findDuplicate(games, game('n', { title: 'pokemon  red!', platform: 'Game Boy' }))?.id, 'a');
+  assert.equal(findDuplicate(games, game('n', { title: 'Hades (Edição Física)', platform: 'PC', igdbId: 113112 }))?.id, 'b');
+  assert.equal(findDuplicate(games, game('n', { title: 'Pokémon Red', platform: 'Nintendo Switch' })), null);
+  assert.equal(findDuplicate(games, game('a', { title: 'Pokémon Red', platform: 'Game Boy' })), null);
 });
 
 test('applyLocalChanges reaplica edições, inclusões e exclusões sobre o banco', () => {

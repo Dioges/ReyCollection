@@ -1,5 +1,5 @@
 // Regras de dados da coleção. Funções puras, sem DOM nem rede, para poderem ser testadas no Node.
-import { canonicalPlatform } from './platforms.js';
+import { canonicalPlatform, normalizeName } from './platforms.js';
 
 export const STATUSES = ['Quero jogar', 'Jogando', 'Finalizado', 'Pausado'];
 
@@ -86,6 +86,14 @@ export function mergeImport(current, imported) {
     added: added.map((g) => g.id),
     updated: [...updated.keys()],
   };
+}
+
+// Outro jogo que parece o mesmo: mesma plataforma e mesmo id da IGDB ou mesmo título (ignorando acentos,
+// caixa e pontuação). Devolve o primeiro encontrado ou null.
+export function findDuplicate(games, candidate) {
+  const title = normalizeName(candidate.title);
+  return games.find((g) => g.id !== candidate.id && g.platform === candidate.platform
+    && ((candidate.igdbId && g.igdbId === candidate.igdbId) || normalizeName(g.title) === title)) || null;
 }
 
 // Reaplica as alterações locais pendentes sobre a versão mais nova do banco (gravada por outro dispositivo).

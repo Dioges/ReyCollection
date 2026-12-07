@@ -3,7 +3,7 @@ import { commit } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
 import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, selectedFilterPlatform } from './igdb.js';
-import { palettes } from './model.js';
+import { findDuplicate, palettes } from './model.js';
 import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -64,6 +64,7 @@ export function openDialog(game = null, wishlist = false) {
   $('#dialog-title').innerHTML = heading(editing ? 'Editar jogo' : 'Adicionar jogo');
   $('#dialog-eyebrow').textContent = editing ? 'ATUALIZE SUA COLEÇÃO' : 'SUA PRÓXIMA AVENTURA';
   $('#submit-label').textContent = editing ? 'Salvar alterações' : 'Adicionar à coleção';
+  hideDuplicateWarning();
   $('#game-dialog').showModal();
   if (!editing) {
     populateIgdbFilters();
@@ -117,11 +118,39 @@ function readForm(old) {
   };
 }
 
+const duplicateWarning = () => $('#duplicate-warning');
+
+function hideDuplicateWarning() {
+  const warning = duplicateWarning();
+  warning.classList.add('hidden');
+  warning.textContent = '';
+  delete warning.dataset.confirmedFor;
+}
+
+// Avisa se o jogo parece já estar cadastrado (só ao adicionar, ou ao trocar título ou plataforma na edição).
+// O primeiro envio mostra o aviso; enviar de novo sem mudar título e plataforma confirma, porque
+// ter duas cópias do mesmo jogo pode ser intencional. Devolve true se pode gravar.
+function confirmDuplicate(old, game) {
+  if (old && old.title === game.title && old.platform === game.platform) return true;
+  const duplicate = findDuplicate(state.games, game);
+  if (!duplicate) return true;
+  const warning = duplicateWarning();
+  const key = `${game.title}\n${game.platform}`;
+  if (warning.dataset.confirmedFor === key) return true;
+  warning.dataset.confirmedFor = key;
+  const where = duplicate.wishlist ? 'na sua lista de desejos' : 'na sua coleção';
+  warning.textContent = `Você já tem “${duplicate.title}” (${duplicate.platform}) ${where}. Clique de novo para salvar mesmo assim.`;
+  warning.classList.remove('hidden');
+  $('#submit-label').textContent = old ? 'Salvar mesmo assim' : 'Adicionar mesmo assim';
+  return false;
+}
+
 export async function submitGameForm(event) {
   event.preventDefault();
   const id = $('#game-id').value;
   const old = state.games.find((g) => g.id === id);
   const game = readForm(old);
+  if (!confirmDuplicate(old, game)) return;
   const saved = await commit(() => {
     state.games = old ? state.games.map((g) => (g.id === id ? game : g)) : [game, ...state.games];
   }, { changed: [game.id] });
