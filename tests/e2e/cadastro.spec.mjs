@@ -108,6 +108,29 @@ test('jogo escolhido na pesquisa da IGDB entra com a capa', async ({ page }) => 
   expect(saved).toMatchObject({ platform: 'Nintendo Switch', igdbId: 77, coverImage: 'co1abc' });
 });
 
+test('jogo do TheGamesDB (IGDB fora do ar) entra com a capa dele e sem vínculo com a IGDB', async ({ page }) => {
+  const COVER = 'https://cdn.thegamesdb.net/images/thumb/boxart/front/53-1.jpg';
+  await page.evaluate((cover) => {
+    window.MOCK_INVOKE = async (body) => ({ error: null, data: body.action === 'search'
+      ? { games: [{ id: 53, name: 'Sonic the Hedgehog', platforms: ['Sega Genesis'], coverImage: null, coverUrl: cover, genres: [], summary: 'Corre', source: 'tgdb' }] }
+      : { platforms: [], genres: [], themes: [] } });
+  }, COVER);
+  await page.click('#add-game-top');
+  await page.fill('#igdb-search-input', 'sonic');
+  await page.click('#igdb-search-submit');
+  await expect(page.locator('#igdb-results img')).toHaveAttribute('src', COVER);
+  await page.click('[data-igdb-select="0"]');
+  await expect(page.locator('#cover-preview img')).toHaveAttribute('src', COVER);
+  await expect(page.locator('#cover-status')).toHaveText('Capa: TheGamesDB.');
+  await expect(page.locator('#game-notes')).toHaveValue('Resumo TheGamesDB: Corre');
+  await page.selectOption('#game-platform', 'Mega Drive/Genesis');
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  const saved = (await remoteGames(page)).find((g) => g.title === 'Sonic the Hedgehog');
+  expect(saved).toMatchObject({ igdbId: null, coverImage: null, coverUrl: COVER, coverSource: 'tgdb', sources: { tgdb: 53 } });
+  await expect(page.locator(`#collection-grid .game-card[data-id="${saved.id}"] .game-cover-image`)).toHaveAttribute('src', COVER);
+});
+
 test('alterações de outro dispositivo aparecem ao voltar para a aba', async ({ page }) => {
   // O app espera 5 s entre duas buscas no banco; a primeira foi ao abrir.
   await page.waitForTimeout(5200);

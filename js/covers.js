@@ -4,7 +4,7 @@ import { commit, databaseError } from './db.js';
 import { openDialog } from './dialog.js';
 import { $, esc } from './dom.js';
 import { COVER_OPTIONS_LIMIT, fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
-import { coverUrl, hasCover, isImageId, pickCover } from './model.js';
+import { coverFields, coverSrc, hasCover, isImageId, pickCover } from './model.js';
 import { normalizeName } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -119,7 +119,7 @@ function renderPending() {
   box.classList.toggle('hidden', !games.length);
   if (!games.some((g) => g.id === expanded)) expanded = null;
   box.innerHTML = games.length
-    ? `<p>Escolha a capa destes ${plural(games.length, 'jogo', 'jogos')}, sem resultado claro na IGDB:</p><ul>${games.map((g) => `<li>`
+    ? `<p>Escolha a capa destes ${plural(games.length, 'jogo', 'jogos')}, sem resultado claro nas fontes de jogos:</p><ul>${games.map((g) => `<li>`
       + `<div class="pending-row"><span><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></span>`
       + (running ? '' : `<button type="button" class="cancel-button" data-cover-pending="${esc(g.id)}" aria-expanded="${expanded === g.id}">${expanded === g.id ? 'Fechar' : 'Escolher capa'}</button>`)
       + `</div>${expanded === g.id ? pendingOptions(g) : ''}</li>`).join('')}</ul>`
@@ -137,7 +137,7 @@ function pendingOptions(g) {
     body = `<div class="pending-options">${results.map((r, index) => {
       const year = r.first_release_date ? new Date(r.first_release_date * 1000).getUTCFullYear() : '';
       return `<button type="button" class="cover-option" data-cover-pick="${id}" data-index="${index}" title="${esc(r.name)}">`
-        + `<img src="${coverUrl(r.coverImage, 't_cover_small_2x')}" alt="" loading="lazy"><strong>${esc(r.name)}</strong><small>${esc(year)}</small></button>`;
+        + `<img src="${esc(coverSrc(r, 't_cover_small_2x'))}" alt="" loading="lazy"><strong>${esc(r.name)}</strong><small>${esc(year)}</small></button>`;
     }).join('')}</div>`;
   } else body = '<p class="pending-note">Nenhuma capa encontrada com este título.</p>';
   return `${body}<button type="button" class="text-button pending-form" data-cover-form="${id}">Buscar por outro nome no formulário</button>`;
@@ -156,7 +156,7 @@ export async function togglePendingCover(id) {
   const game = state.games.find((g) => g.id === id);
   if (!game) return;
   expanded = id;
-  expandedNote = pendingResults.has(id) ? '' : 'Buscando capas na IGDB…';
+  expandedNote = pendingResults.has(id) ? '' : 'Buscando capas…';
   renderPending();
   if (pendingResults.has(id)) return;
   let note = '';
@@ -171,19 +171,19 @@ export async function togglePendingCover(id) {
   renderPending();
 }
 
-// Aplica a capa escolhida na lista. Um jogo já vinculado à IGDB mantém o vínculo.
+// Aplica a capa escolhida na lista (de qualquer fonte; ver coverFields). Um jogo já vinculado à IGDB mantém o vínculo.
 export async function pickPendingCover(id, index) {
   const game = state.games.find((g) => g.id === id);
   const chosen = pendingResults.get(id)?.[index];
   if (!game || !chosen) return;
-  const ok = await save(new Map([[id, { coverImage: chosen.coverImage, igdbId: game.igdbId || chosen.id }]]));
+  const ok = await save(new Map([[id, coverFields(chosen, game)]]));
   if (!ok) return;
   expanded = null;
   renderIntro();
   notify(`Capa de “${game.title}” aplicada.`);
 }
 
-const withCover = (results) => (results || []).filter((r) => isImageId(r?.coverImage));
+const withCover = (results) => (results || []).filter(hasCover);
 
 const stopped = () => Object.assign(new Error('Busca interrompida.'), { stopped: true });
 const time = (date) => date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -236,7 +236,7 @@ async function searchFor(game, progressNote) {
   const filter = await igdbPlatformFilter(game.platform);
   if (filter) {
     const games = await searchWithRetry(game.title, filter, progressNote);
-    if (games.some((r) => isImageId(r?.coverImage))) return { games, allPlatforms: false };
+    if (games.some(hasCover)) return { games, allPlatforms: false };
     await sleep(PACE_MS);
     if (stopRequested) throw stopped();
   }
@@ -342,7 +342,7 @@ export async function startCovers() {
     const match = pickCover(game.title, results.get(key).games);
     if (match) {
       // Um jogo já vinculado à IGDB mantém o vínculo; só ganha a capa.
-      updates.set(game.id, { coverImage: match.coverImage, igdbId: game.igdbId || match.id });
+      updates.set(game.id, coverFields(match, game));
       found++;
     } else {
       pending.push(game.id);

@@ -10,6 +10,7 @@ export type GameResult = {
   genres: string[];
   platforms: string[];
   coverImage: string | null; // id da imagem na IGDB
+  coverUrl?: string | null; // endereço completo da capa, nas outras fontes (ex.: TheGamesDB)
   summary: string;
   source: string;
 };

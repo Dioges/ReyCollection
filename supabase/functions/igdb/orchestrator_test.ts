@@ -1,7 +1,7 @@
 // Testes do orquestrador (fallback entre fontes e disjuntor), com fontes e disjuntor falsos.
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import type { Availability, Health } from './health.ts';
-import { ALL_UNAVAILABLE, NoProviderError, NOT_CONFIGURED, withFallback } from './orchestrator.ts';
+import { ALL_UNAVAILABLE, NoProviderError, NOT_CONFIGURED, searchIsEmpty, withFallback } from './orchestrator.ts';
 import { type GameResult, type Provider, ProviderError } from './providers/types.ts';
 
 const result = (name: string, source: string): GameResult => ({
@@ -104,4 +104,19 @@ Deno.test('nenhuma fonte respondeu: a mensagem é a do último erro, ou a genér
   await assertRejects(() => search([provider('igdb', new ProviderError('A IGDB limitou as pesquisas', 'limit'))], health), NoProviderError, 'A IGDB limitou as pesquisas');
   const { health: allBlocked } = fakeHealth({ igdb: 'blocked' });
   await assertRejects(() => search([provider('igdb', [])], allBlocked), NoProviderError, ALL_UNAVAILABLE);
+});
+
+Deno.test('pesquisa de capas: jogos sem capa contam como vazio e passam a vez; a capa de outra fonte vale', async () => {
+  const noCover = provider('igdb', [result('Sonic', 'igdb')]);
+  const withUrl = provider('tgdb', [{ ...result('Sonic', 'tgdb'), coverUrl: 'https://cdn.thegamesdb.net/a.jpg' }]);
+  const { health } = fakeHealth();
+  const covers = (list: Provider[], forCovers: boolean) => withFallback<GameResult[]>(list, health, (p) => p.search!({
+    query: 'sonic', platform: '', genre: '', versions: false, limit: 12,
+  }), { supports: (p) => Boolean(p.search), isEmpty: searchIsEmpty(forCovers) });
+  assertEquals((await covers([noCover, withUrl], true)).source, 'tgdb');
+  // Na pesquisa comum, um jogo sem capa é resultado: a segunda fonte nem é chamada.
+  withUrl.calls = 0;
+  assertEquals((await covers([noCover, withUrl], false)).source, 'igdb');
+  assertEquals(withUrl.calls, 0);
+  assertEquals(searchIsEmpty(true)([{ ...result('Hades', 'igdb'), coverImage: 'co1' }]), false);
 });

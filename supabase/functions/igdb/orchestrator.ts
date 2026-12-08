@@ -1,7 +1,7 @@
 // Orquestrador: tenta as fontes de jogos em ordem até uma responder ("fallback"), pulando as que o disjuntor
 // desligou ou que gastaram a cota do dia, e registrando como foi cada consulta.
 import type { Health } from './health.ts';
-import { type Provider, ProviderError } from './providers/types.ts';
+import { type GameResult, type Provider, ProviderError } from './providers/types.ts';
 
 // Nenhuma fonte conseguiu responder. A mensagem é a do último erro de uma fonte (ex.: "A IGDB limitou as
 // pesquisas…"), ou uma genérica se todas estavam desligadas.
@@ -54,3 +54,8 @@ export async function withFallback<T>(
   if (empty) return empty;
   throw new NoProviderError(lastError instanceof Error ? lastError.message : ALL_UNAVAILABLE);
 }
+
+// Quando uma pesquisa conta como "nada encontrado" e passa para a próxima fonte: lista vazia ou, numa pesquisa
+// para achar capas (covers), nenhum jogo com capa (a IGDB achou o jogo, mas sem capa: o TheGamesDB pode ter).
+export const searchIsEmpty = (covers: boolean) => (list: GameResult[]) =>
+  covers ? !list.some((game) => Boolean(game.coverImage || game.coverUrl)) : !list.length;

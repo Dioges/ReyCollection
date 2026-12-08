@@ -115,6 +115,49 @@ test.describe('capa de outra fonte', () => {
   });
 });
 
+// A função igdb responde com o TheGamesDB quando a IGDB não tem capa (pesquisa com covers: true).
+test.describe('capas do TheGamesDB', () => {
+  const SONIC = 'https://cdn.thegamesdb.net/images/thumb/boxart/front/53-1.jpg';
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((cover) => {
+      window.SEARCHES = [];
+      window.MOCK_INVOKE = async (body) => {
+        if (body.action !== 'search') return { error: null, data: { platforms: [], genres: [], themes: [] } };
+        window.SEARCHES.push(body);
+        return { error: null, data: { games: [
+          { id: 53, name: 'Sonic the Hedgehog', platforms: ['Sega Genesis'], coverImage: null, coverUrl: cover, source: 'tgdb' },
+          { id: 54, name: 'Sonic the Hedgehog 2', platforms: ['Sega Genesis'], coverImage: null, coverUrl: null, source: 'tgdb' },
+        ] } };
+      };
+    }, SONIC);
+    await openApp(page, 'colecao', { games: [game('sonic', 'Sonic the Hedgehog', 'Mega Drive/Genesis', { igdbId: null })] });
+  });
+
+  test('a busca em lote aplica a capa, guarda o id do TheGamesDB e não o usa como id da IGDB', async ({ page }) => {
+    await useTool(page, 'covers');
+    await page.click('#covers-start');
+    await expect(page.locator('#covers-count')).toHaveText('Busca concluída: 1 capa aplicada.', { timeout: 15000 });
+    expect((await page.evaluate(() => window.SEARCHES)).every((body) => body.covers === true)).toBe(true);
+    expect(await remoteGame(page, 'sonic')).toMatchObject({ igdbId: null, coverImage: null, coverUrl: SONIC, coverSource: 'tgdb', sources: { tgdb: 53 } });
+    await expect(page.locator('#collection-grid .game-card[data-id="sonic"] .game-cover-image')).toHaveAttribute('src', SONIC);
+  });
+
+  test('no formulário, a opção mostra a fonte e a capa escolhida é gravada', async ({ page }) => {
+    await openCard(page, 'sonic');
+    await page.click('#cover-search');
+    // Só o resultado com capa vira opção.
+    await expect(page.locator('.cover-option')).toHaveCount(1);
+    await expect(page.locator('.cover-option small')).toContainText('TheGamesDB');
+    await page.locator('.cover-option').click();
+    await expect(page.locator('#cover-preview img')).toHaveAttribute('src', SONIC);
+    await submitForm(page);
+    await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+    expect(await remoteGame(page, 'sonic')).toMatchObject({ igdbId: null, coverUrl: SONIC, coverSource: 'tgdb', sources: { tgdb: 53 } });
+    await openCard(page, 'sonic');
+    await expect(page.locator('#cover-status')).toHaveText('Capa: TheGamesDB.');
+  });
+});
+
 test.describe('em lote', () => {
   test('aplica as capas certas, espaça as pesquisas e lista os jogos para escolher', async ({ page }) => {
     await page.addInitScript(mockIgdb, 'ok');

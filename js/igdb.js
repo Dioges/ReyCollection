@@ -2,7 +2,7 @@
 // os secrets da Twitch ficam só lá.
 import { databaseError, getDatabaseClient } from './db.js';
 import { $, esc } from './dom.js';
-import { coverUrl, isImageId } from './model.js';
+import { coverSrc } from './model.js';
 import { canonicalPlatform, FIRST_GENERATION, GENERATION_LABELS, normalizeName, PLATFORM_GROUPS } from './platforms.js';
 
 // [rótulo em português, tipo na IGDB (genre ou theme), nomes aceitos na IGDB]
@@ -76,8 +76,10 @@ export async function igdbPlatformFilter(platform) {
 // Pesquisa de capas na IGDB: devolve a lista de jogos (cada um com id, name, platforms, coverImage...),
 // incluindo edições e remasters cadastrados como versão de outro jogo (versions; uma função igdb antiga ignora).
 // limit: quantos resultados (a função igdb aceita até 50; uma versão antiga ignora e devolve 12).
+// Pesquisa feita para achar capas (covers): se a IGDB só tiver jogos sem capa, a função tenta o TheGamesDB.
+// Esses resultados vêm com source 'tgdb' e a capa em coverUrl, e o id deles não é um id da IGDB.
 export async function searchIgdbGames(query, platformFilter = '', { limit } = {}) {
-  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '', versions: true, ...(limit ? { limit } : {}) });
+  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '', versions: true, covers: true, ...(limit ? { limit } : {}) });
   return Array.isArray(data?.games) ? data.games : [];
 }
 
@@ -188,8 +190,9 @@ function renderIgdbResults() {
     return;
   }
   list.innerHTML = results.map((game, index) => {
-    const image = isImageId(game.coverImage)
-      ? `<img src="${coverUrl(game.coverImage, 't_cover_small')}" alt="" loading="lazy">`
+    const src = coverSrc(game, 't_cover_small');
+    const image = src
+      ? `<img src="${esc(src)}" alt="" loading="lazy">`
       : '<div class="igdb-result-placeholder" aria-hidden="true">✳</div>';
     const year = game.first_release_date ? new Date(game.first_release_date * 1000).getUTCFullYear() : '';
     const platforms = (game.platforms || []).join(', ');

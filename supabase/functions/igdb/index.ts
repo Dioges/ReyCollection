@@ -1,11 +1,12 @@
 // Edge Function de pesquisa de jogos. Recebe as ações do app (filters, search, covers), responde pelo cache
 // quando pode e, senão, consulta as fontes de jogos em ordem (orchestrator.ts), com a cota de cada usuário.
-// As fontes ficam em providers/; por enquanto só a IGDB.
+// As fontes ficam em providers/: a IGDB (principal) e o TheGamesDB (reserva, com capas de caixa).
 import { withSupabase } from 'npm:@supabase/server@1';
 import { coverKey, createCache, filtersKey, searchKey, secretKey, TTL } from './cache.ts';
 import { createHealth } from './health.ts';
-import { NoProviderError, withFallback } from './orchestrator.ts';
+import { NoProviderError, searchIsEmpty, withFallback } from './orchestrator.ts';
 import { createIgdbProvider, MAX_COVER_IDS } from './providers/igdb.ts';
+import { createTgdbProvider } from './providers/tgdb.ts';
 import type { Filters, GameResult } from './providers/types.ts';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
@@ -28,6 +29,14 @@ const providers = [
     filterStore: {
       get: async () => ((await cache.get([filtersKey('igdb')])).get(filtersKey('igdb')) as Filters | undefined) ?? null,
       put: (filters) => cache.put([{ key: filtersKey('igdb'), payload: filters, ttl: TTL.filters }]),
+    },
+  }),
+  // Sem o secret TGDB_API_KEY, fica de fora (configured() responde false).
+  createTgdbProvider({
+    env,
+    platformStore: {
+      get: async () => ((await cache.get([filtersKey('tgdb')])).get(filtersKey('tgdb')) as { id: number; name: string }[] | undefined) ?? null,
+      put: (platforms) => cache.put([{ key: filtersKey('tgdb'), payload: platforms, ttl: TTL.filters }]),
     },
   }),
 ];
@@ -102,13 +111,15 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
         // Quantos resultados (a escolha de capa pede mais, de todas as plataformas): de 1 a 50, 12 por padrão.
         limit: Math.min(50, Math.max(1, Math.trunc(Number(body.limit)) || 12)),
       };
-      const key = searchKey('igdb', params);
+      // covers: a pesquisa é para achar capas. Se a primeira fonte responder só jogos sem capa, tenta a próxima.
+      const covers = body.covers === true;
+      const key = searchKey(covers ? 'covers' : 'igdb', params);
       const cached = (await cache.get([key])).get(key);
       if (Array.isArray(cached)) return json({ games: cached, cached: true });
       if (!await consumeSearchQuota(request)) return quotaExceeded(request);
       const { result: games } = await withFallback<GameResult[]>(providers, health, (provider) => provider.search!(params), {
         supports: (p) => Boolean(p.search),
-        isEmpty: (list) => !list.length,
+        isEmpty: searchIsEmpty(covers),
       });
       await cache.put([{ key, payload: games, ttl: TTL.search }]);
       return json({ games });

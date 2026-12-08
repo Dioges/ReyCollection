@@ -2,7 +2,7 @@
 import { $, $$, esc } from './dom.js';
 import { money, shortTitle, slug, todayLocal } from './format.js';
 import { platformIcon, platformTypeLabel } from './icons.js';
-import { coverUrl, isImageId, palettes } from './model.js';
+import { coverUrl, isCoverUrl, isImageId, palettes } from './model.js';
 import { platformFamily } from './platforms.js';
 import { state } from './state.js';
 import { collectionStats, describeMonths, NO_DATE } from './stats.js';
@@ -45,7 +45,8 @@ export function notify(message, action = null) {
 }
 
 // Capa em formato de caixa de jogo: faixa com a plataforma em cima (cor da família, como a lombada) e, abaixo,
-// a capa da IGDB inteira ou, sem ela, uma capa gerada com as cores do jogo e o título.
+// a capa da IGDB inteira, a de outra fonte (coverUrl, um tamanho só) ou, sem elas, uma capa gerada com as cores
+// do jogo e o título.
 // A capa vem em dois tamanhos (264 e 528 px de largura) e o navegador escolhe pela largura do cartão e pela
 // densidade da tela: na tela comum, a menor basta e carrega bem mais rápido.
 // sizes: largura do cartão (na lista da coleção, a capa é uma miniatura de 74 px).
@@ -55,6 +56,8 @@ function coverMarkup(g, sizes = COVER_SIZES) {
   const p = paletteOf(g);
   const face = isImageId(g.coverImage)
     ? `<img class="game-cover-image" src="${coverUrl(g.coverImage, 't_cover_big')}" srcset="${coverUrl(g.coverImage, 't_cover_big')} 264w, ${coverUrl(g.coverImage)} 528w" sizes="${sizes}" alt="Capa de ${esc(g.title)}" loading="lazy">`
+    : isCoverUrl(g.coverUrl)
+    ? `<img class="game-cover-image" src="${esc(g.coverUrl)}" alt="Capa de ${esc(g.title)}" loading="lazy">`
     : `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
       + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
       + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span>`;

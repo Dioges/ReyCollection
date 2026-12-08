@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformFamily, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, coverUrl, findDuplicate, hasCover, isCoverUrl, looseTitleMatch, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, coverFields, coverSrc, coverUrl, findDuplicate, hasCover, isCoverUrl, looseTitleMatch, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation, sourceLabel } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -241,4 +241,29 @@ test('hasCover vale para a capa da IGDB e para a de outra fonte', () => {
   assert.equal(hasCover({ coverUrl: 'https://x.com/a.jpg' }), true);
   assert.equal(hasCover({ coverImage: null, coverUrl: null }), false);
   assert.equal(hasCover({ coverUrl: 'http://x.com/a.jpg' }), false);
+});
+
+test('coverSrc prefere a capa da IGDB e aceita a de outra fonte só com https', () => {
+  assert.equal(coverSrc({ coverImage: 'co1', coverUrl: 'https://x.com/a.jpg' }, 't_cover_small'), coverUrl('co1', 't_cover_small'));
+  assert.equal(coverSrc({ coverImage: null, coverUrl: 'https://x.com/a.jpg' }), 'https://x.com/a.jpg');
+  assert.equal(coverSrc({ coverUrl: 'javascript:alert(1)' }), null);
+  assert.equal(coverSrc(null), null);
+  assert.equal(sourceLabel('tgdb'), 'TheGamesDB');
+  assert.equal(sourceLabel(undefined), 'IGDB');
+});
+
+test('coverFields: IGDB dá capa e vínculo; outra fonte dá coverUrl e o id em sources, nunca em igdbId', () => {
+  const tgdb = { id: 53, name: 'Sonic', coverImage: null, coverUrl: 'https://cdn.thegamesdb.net/images/thumb/boxart/front/53-1.jpg', source: 'tgdb' };
+  assert.deepEqual(coverFields({ id: 1, coverImage: 'co1', source: 'igdb' }), { coverImage: 'co1', coverUrl: null, coverSource: null, igdbId: 1 });
+  // Resultado de uma função antiga (sem source) é da IGDB; um jogo já vinculado mantém o vínculo.
+  assert.deepEqual(coverFields({ id: 1, coverImage: 'co1' }, { igdbId: 9 }).igdbId, 9);
+  const fields = coverFields(tgdb, { igdbId: 9, sources: { rawg: 'sonic' } });
+  assert.deepEqual(fields, { coverImage: null, coverUrl: tgdb.coverUrl, coverSource: 'tgdb', sources: { rawg: 'sonic', tgdb: 53 } });
+  assert.equal('igdbId' in fields, false);
+});
+
+test('pickCover aceita a capa de outra fonte', () => {
+  const tgdb = { id: 53, name: 'Sonic the Hedgehog', coverImage: null, coverUrl: 'https://cdn.thegamesdb.net/a.jpg', source: 'tgdb' };
+  assert.equal(pickCover('Sonic the Hedgehog', [tgdb, { ...tgdb, id: 54, coverUrl: null }])?.id, 53);
+  assert.equal(pickCover('Sonic the Hedgehog', [tgdb, { ...tgdb, id: 55, coverUrl: 'https://cdn.thegamesdb.net/b.jpg' }]), null);
 });

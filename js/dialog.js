@@ -3,16 +3,18 @@ import { commit, databaseError } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
 import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, searchCoverOptions, selectedFilterPlatform } from './igdb.js';
-import { coverUrl, findDuplicate, isImageId, palettes } from './model.js';
+import { coverFields, coverSrc, findDuplicate, hasCover, palettes, sourceLabel } from './model.js';
 import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
 
 // Jogo da IGDB escolhido no formulário (ou o vínculo IGDB e a capa do jogo em edição): { id, coverImage }.
 let selectedIgdbGame = null;
-// Capa de outra fonte do jogo em edição ({ url, source }). Some quando se escolhe uma capa da IGDB ou se
-// remove a capa; senão, é mantida ao salvar.
+// Capa de outra fonte ({ url, source }), do jogo em edição ou escolhida agora. Some quando se escolhe uma capa
+// da IGDB ou se remove a capa; senão, é mantida ao salvar.
 let externalCover = null;
+// Ids do jogo nas outras fontes ({ tgdb: 53 }): os do jogo em edição, mais o da fonte de uma capa escolhida.
+let sources = {};
 // Resultados da busca de capa e identificador da busca mais recente (respostas antigas são descartadas).
 let coverResults = [];
 let coverSequence = 0;
@@ -60,6 +62,7 @@ export function openDialog(game = null, wishlist = false, options = {}) {
   clearIgdbResults();
   selectedIgdbGame = game?.igdbId || game?.coverImage ? { id: game.igdbId, coverImage: game.coverImage } : null;
   externalCover = game?.coverUrl ? { url: game.coverUrl, source: game.coverSource } : null;
+  sources = { ...(game?.sources || {}) };
   resetCoverSearch();
   $('#igdb-results').innerHTML = '';
   $('#igdb-search-status').textContent = 'A pesquisa usa o catálogo da IGDB.';
@@ -120,13 +123,15 @@ function resetCoverSearch() {
 }
 
 // Mostra a capa escolhida (ou o aviso de capa gerada) e os botões de buscar e remover.
+// A capa da IGDB vale mais; sem ela, a de outra fonte.
 function renderCover(message = '') {
-  const image = selectedIgdbGame?.coverImage;
-  const hasCover = isImageId(image);
-  $('#cover-preview').innerHTML = hasCover ? `<img src="${coverUrl(image, 't_cover_small_2x')}" alt="">` : '<span>Sem capa</span>';
-  $('#cover-search').textContent = hasCover ? 'Trocar capa' : 'Buscar capa na IGDB';
-  $('#cover-remove').classList.toggle('hidden', !hasCover);
-  $('#cover-status').textContent = message || (hasCover ? 'Capa da IGDB.' : 'Sem capa, o jogo usa uma capa gerada com as cores dele.');
+  const cover = { coverImage: selectedIgdbGame?.coverImage, coverUrl: externalCover?.url };
+  const src = coverSrc(cover, 't_cover_small_2x');
+  const from = hasCover({ coverImage: cover.coverImage }) ? 'IGDB' : sourceLabel(externalCover?.source);
+  $('#cover-preview').innerHTML = src ? `<img src="${esc(src)}" alt="">` : '<span>Sem capa</span>';
+  $('#cover-search').textContent = src ? 'Trocar capa' : 'Buscar capa';
+  $('#cover-remove').classList.toggle('hidden', !src);
+  $('#cover-status').textContent = message || (src ? `Capa: ${from}.` : 'Sem capa, o jogo usa uma capa gerada com as cores dele.');
 }
 
 // Campo para repetir a busca da capa com outro nome, sem mexer no título do jogo.
@@ -139,7 +144,7 @@ function showRefine(term) {
   $('#cover-results').classList.remove('hidden');
 }
 
-// Busca capas na IGDB pelo título (ou por term, o nome digitado no campo "Buscar de novo"). Só o nome conta: as
+// Busca capas pelo título (na IGDB e, se ela não tiver nenhuma, no TheGamesDB) (ou por term, o nome digitado no campo "Buscar de novo"). Só o nome conta: as
 // opções vêm de todas as plataformas, porque a capa é do jogo e a da plataforma da coleção pode não existir.
 // Cada busca conta no limite de pesquisas.
 export async function searchCover(term) {
@@ -153,9 +158,9 @@ export async function searchCover(term) {
   resetCoverSearch();
   const sequence = coverSequence;
   $('#cover-search').disabled = true;
-  status.textContent = 'Buscando capas na IGDB…';
+  status.textContent = 'Buscando capas…';
   try {
-    const games = (await searchCoverOptions(title)).filter((g) => isImageId(g.coverImage));
+    const games = (await searchCoverOptions(title)).filter(hasCover);
     if (sequence !== coverSequence) return;
     if (!games.length) {
       status.textContent = 'Nenhuma capa encontrada. Tente outro nome abaixo.';
@@ -167,9 +172,9 @@ export async function searchCover(term) {
     status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}, de todas as plataformas).`;
     $('#cover-results').innerHTML = refineRow(title) + games.map((g, index) => {
       const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
-      const details = [year, (g.platforms || []).join(', ')].filter(Boolean).join(' · ');
+      const details = [year, (g.platforms || []).join(', '), sourceLabel(g.source)].filter(Boolean).join(' · ');
       return `<button type="button" class="cover-option" data-cover-index="${index}" title="${esc(g.name)}">`
-        + `<img src="${coverUrl(g.coverImage, 't_cover_small_2x')}" alt="" loading="lazy"><strong>${esc(g.name)}</strong><small>${esc(details)}</small></button>`;
+        + `<img src="${esc(coverSrc(g, 't_cover_small_2x'))}" alt="" loading="lazy"><strong>${esc(g.name)}</strong><small>${esc(details)}</small></button>`;
     }).join('');
     $('#cover-results').classList.remove('hidden');
   } catch (error) {
@@ -182,14 +187,21 @@ export async function searchCover(term) {
 }
 
 // Usa a capa do resultado escolhido. Só é gravada ao salvar o formulário. Um jogo já vinculado à IGDB mantém
-// o vínculo (a capa pode ser de outra edição); um jogo sem vínculo passa a ter o do resultado.
+// o vínculo (a capa pode ser de outra edição); um jogo sem vínculo passa a ter o do resultado da IGDB.
+// Uma capa de outra fonte tira a da IGDB e guarda o id do jogo naquela fonte (coverFields em model.js).
 export function chooseCover(index) {
   const game = coverResults[index];
   if (!game) return;
-  selectedIgdbGame = { id: selectedIgdbGame?.id || game.id, coverImage: game.coverImage };
-  externalCover = null;
+  applyCover(coverFields(game, { igdbId: selectedIgdbGame?.id, sources }));
   resetCoverSearch();
   renderCover('Capa escolhida. Salve para gravar.');
+}
+
+// Passa os campos de coverFields para o estado do formulário.
+function applyCover(fields) {
+  selectedIgdbGame = fields.igdbId || selectedIgdbGame?.id ? { id: fields.igdbId || selectedIgdbGame?.id, coverImage: fields.coverImage } : null;
+  externalCover = fields.coverUrl ? { url: fields.coverUrl, source: fields.coverSource } : null;
+  if (fields.sources) sources = fields.sources;
 }
 
 export function removeCover() {
@@ -203,12 +215,13 @@ export function closeDialog() {
   $('#game-dialog').close();
 }
 
-// Preenche o formulário com um resultado da pesquisa IGDB.
+// Preenche o formulário com um resultado da pesquisa (da IGDB ou, se ela estiver fora do ar, de outra fonte).
 export function selectIgdbGame(index) {
   const source = getIgdbResult(index);
   if (!source) return;
-  selectedIgdbGame = { id: source.id, coverImage: source.coverImage };
-  externalCover = null;
+  selectedIgdbGame = null;
+  sources = {};
+  applyCover(coverFields(source));
   $('#game-title').value = source.name || '';
   $('#game-genre').value = joinWithinLimit(source.genres || [], 200);
   const platform = platformChoice(source.platforms || [], selectedFilterPlatform());
@@ -219,7 +232,7 @@ export function selectIgdbGame(index) {
   $('#game-rating').value = '';
   $('#game-price').value = '';
   $('#game-date').value = todayLocal();
-  $('#game-notes').value = source.summary ? `Resumo IGDB: ${source.summary}`.slice(0, 500) : '';
+  $('#game-notes').value = source.summary ? `Resumo ${sourceLabel(source.source)}: ${source.summary}`.slice(0, 500) : '';
   resetCoverSearch();
   renderCover();
   showManualFields();
@@ -251,8 +264,8 @@ function readForm(old) {
     coverImage: selectedIgdbGame?.coverImage || null,
     coverUrl: externalCover?.url || null,
     coverSource: externalCover?.source || null,
-    // Ids do jogo nas outras fontes: o formulário não os altera.
-    sources: old?.sources || {},
+    // Ids do jogo nas outras fontes (o de uma capa escolhida entra aqui).
+    sources,
   };
 }
 

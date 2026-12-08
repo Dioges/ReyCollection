@@ -43,8 +43,33 @@ function normalizeSources(raw) {
   return Object.fromEntries(entries);
 }
 
-// O jogo tem capa: da IGDB (coverImage) ou de outra fonte (coverUrl).
+// O jogo (ou resultado de pesquisa) tem capa: da IGDB (coverImage) ou de outra fonte (coverUrl).
 export const hasCover = (g) => isImageId(g?.coverImage) || isCoverUrl(g?.coverUrl);
+
+// Nome de cada fonte para mostrar na tela.
+export const SOURCE_LABELS = { igdb: 'IGDB', tgdb: 'TheGamesDB' };
+export const sourceLabel = (source) => SOURCE_LABELS[source] || source || 'IGDB';
+
+// Endereço da capa de um jogo ou resultado: a da IGDB no tamanho pedido (size) ou o endereço da outra fonte,
+// que tem um tamanho só. null quando não há capa.
+export function coverSrc(g, size) {
+  if (isImageId(g?.coverImage)) return coverUrl(g.coverImage, size);
+  return isCoverUrl(g?.coverUrl) ? g.coverUrl : null;
+}
+
+// Campos a gravar no jogo ao usar a capa de um resultado de pesquisa. Um resultado da IGDB (ou de uma função
+// antiga, sem source) dá a capa e o vínculo igdbId, se o jogo ainda não tiver um. O de outra fonte dá coverUrl e
+// guarda o id dele em sources (o id do TheGamesDB não é um id da IGDB). Uma capa sempre substitui a outra.
+export function coverFields(result, game = null) {
+  const source = result?.source || 'igdb';
+  if (source === 'igdb') return { coverImage: result.coverImage, coverUrl: null, coverSource: null, igdbId: game?.igdbId || result.id };
+  return {
+    coverImage: null,
+    coverUrl: result.coverUrl,
+    coverSource: source,
+    sources: { ...(game?.sources || {}), [source]: result.id },
+  };
+}
 
 // Valida e normaliza um jogo vindo do banco, do localStorage antigo ou de um backup importado.
 export function normalizeGame(raw, index = 0) {
@@ -198,9 +223,9 @@ const titleKey = (title) => normalizeName(String(title ?? '').trim().replace(/^t
 // Sem nenhum título igual, tenta uma comparação mais tolerante (looseTitleMatch). Ela só vale como segunda opção,
 // para não trocar um acerto exato ("Mega Man X") por um parecido ("Mega Man 10").
 export function pickCover(title, results) {
-  const withCover = (results || []).filter((r) => isImageId(r?.coverImage));
+  const withCover = (results || []).filter(hasCover);
   const key = titleKey(title);
-  const unique = (matches) => (new Set(matches.map((r) => r.coverImage)).size === 1 ? matches[0] : null);
+  const unique = (matches) => (new Set(matches.map((r) => coverSrc(r))).size === 1 ? matches[0] : null);
   const exact = withCover.filter((r) => titleKey(r.name) === key);
   if (exact.length) return unique(exact);
   return unique(withCover.filter((r) => looseTitleMatch(title, r.name)));

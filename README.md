@@ -69,6 +69,7 @@ A pesquisa IGDB, tanto no site publicado quanto no desenvolvimento local, usa a 
 2. Cadastre `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET` como secrets do projeto Supabase. Não os coloque no GitHub nem em `supabase-config.js`.
 3. Instale e autentique o [Supabase CLI](https://supabase.com/docs/guides/cli) e associe o diretório ao projeto com `supabase link --project-ref SEU_PROJECT_REF`.
 4. Publique a função com `supabase functions deploy igdb`.
+5. Opcional: para ter o TheGamesDB como fonte reserva, peça uma chave gratuita no site do [TheGamesDB](https://thegamesdb.net) e cadastre-a no secret `TGDB_API_KEY` (`supabase secrets set TGDB_API_KEY=...` ou no painel, em Edge Functions → Secrets). `TGDB_DAILY_CAP` muda quantas consultas por dia a função pode fazer nele (padrão: 30).
 
 A aplicação chama essa função para buscar jogos e carregar as opções de filtros. O segredo da Twitch fica no ambiente da função.
 
@@ -76,7 +77,7 @@ Para proteger a cota da IGDB, cada usuário pode fazer até 20 pesquisas por min
 
 ### Fontes de jogos
 
-A função está preparada para consultar mais de uma fonte de jogos, para não depender só da IGDB. Por enquanto, a única fonte é a IGDB.
+A função consulta mais de uma fonte de jogos, para não depender só da IGDB: a IGDB é a principal e o TheGamesDB, a reserva. O TheGamesDB responde quando a IGDB está fora do ar ou bloqueada e, nas pesquisas para achar capas (`covers: true`, usadas pela escolha de capa e pela busca em lote), também quando a IGDB só acha jogos sem capa. Ele não filtra por gênero e só filtra pela plataforma quando ela vem pelo nome (`platform-name:`). As capas dele (`cdn.thegamesdb.net`, liberado no `img-src` da CSP) não passam pelo service worker, porque o servidor delas não libera CORS.
 
 | Arquivo | Papel |
 | --- | --- |
@@ -85,8 +86,9 @@ A função está preparada para consultar mais de uma fonte de jogos, para não 
 | `health.ts` | Disjuntor no banco (tabela `provider_state` e funções `provider_acquire`/`provider_report` de `schema.sql`): três falhas seguidas desligam a fonte por 5 minutos, e um "limite atingido" da própria fonte a desliga pelo tempo que ela pedir. Se o banco falhar, a fonte é liberada. |
 | `providers/types.ts` | O formato comum que toda fonte devolve e os tipos de erro. |
 | `providers/igdb.ts` | Adaptador da IGDB. Uma fonte nova é um arquivo novo aqui, incluído na lista `providers` de `index.ts`. |
+| `providers/tgdb.ts` | Adaptador do TheGamesDB (secret `TGDB_API_KEY`): pesquisa pelo nome e devolve a capa da caixa em `coverUrl`. Um 403 (chave recusada ou cota do mês esgotada) desliga a fonte por uma hora. |
 
-O app guarda, além da capa da IGDB (`coverImage`), os campos opcionais `coverUrl` e `coverSource` (capa de outra fonte, só `https`) e `sources` (ids do jogo nas outras fontes). Testes da função: `deno test --no-lock --node-modules-dir=none supabase/functions/igdb/`.
+O app guarda, além da capa da IGDB (`coverImage`), os campos opcionais `coverUrl` e `coverSource` (capa de outra fonte, só `https`) e `sources` (ids do jogo nas outras fontes). Um resultado de outra fonte nunca preenche `igdbId`: o id dele vai para `sources` (ex.: `{ "tgdb": 53 }`), pela função `coverFields` de `js/model.js`. Testes da função: `deno test --no-lock --node-modules-dir=none supabase/functions/igdb/`.
 
 ## Desenvolvimento local
 

@@ -6,6 +6,8 @@
 // Capas da IGDB: guardadas à parte (COVERS), as últimas MAX_COVERS vistas, para aparecerem também sem internet.
 // O servidor de imagens da IGDB libera CORS, então a cópia é uma resposta normal (não opaca, que pesaria na cota);
 // o fetch do service worker obedece ao connect-src da CSP, que por isso libera images.igdb.com.
+// Capas do TheGamesDB (cdn.thegamesdb.net) não passam pelo service worker: o servidor delas não libera CORS, e a
+// cópia seria opaca (o navegador conta cada uma como vários MB na cota). Ficam no cache HTTP comum do navegador.
 // O banco, a pesquisa na IGDB e o Analytics não passam pelo cache.
 // Ao incluir um arquivo que o app carrega (módulo, fonte, ícone), acrescente-o em SHELL; um teste confere os módulos.
 const CACHE = 'rey-app-v1';
