@@ -3,7 +3,7 @@
 import { commit, databaseError } from './db.js';
 import { openDialog } from './dialog.js';
 import { $, esc } from './dom.js';
-import { igdbPlatformFilter, searchIgdbGames } from './igdb.js';
+import { fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
 import { isImageId, pickCover } from './model.js';
 import { normalizeName } from './platforms.js';
 import { notify } from './render.js';
@@ -91,13 +91,12 @@ const time = (date) => date.toLocaleString('pt-BR', { day: '2-digit', month: '2-
 // - sessão inválida (401/403): para a busca;
 // - pesquisa recusada (400, ex.: título curto demais): o jogo vai para a lista, sem tentar de novo;
 // - outros (IGDB fora do ar, conexão): tenta de novo uma vez; se falhar, o jogo vai para a lista (skippable).
-async function searchFor(game, progressNote) {
-  const filter = await igdbPlatformFilter(game.platform);
+async function searchWithRetry(title, filter, progressNote) {
   let limitWaits = 0;
   let retried = false;
   for (;;) {
     try {
-      return await searchIgdbGames(game.title, filter);
+      return await searchIgdbGames(title, filter);
     } catch (error) {
       if (stopRequested) throw stopped();
       if (error.status === 429) {
@@ -126,6 +125,35 @@ async function searchFor(game, progressNote) {
   }
 }
 
+// Resultados da IGDB para um jogo: pela plataforma dele e, se nada com capa aparecer (o nome da plataforma
+// pode não bater com o da IGDB), de novo sem a plataforma, como no formulário. São duas pesquisas no limite.
+async function searchFor(game, progressNote) {
+  const filter = await igdbPlatformFilter(game.platform);
+  const results = await searchWithRetry(game.title, filter, progressNote);
+  if (!filter || results.some((r) => isImageId(r?.coverImage))) return results;
+  await sleep(PACE_MS);
+  if (stopRequested) throw stopped();
+  return searchWithRetry(game.title, '', progressNote);
+}
+
+// Primeira etapa: capas dos jogos já vinculados à IGDB, pelo id (exato e com uma pesquisa para até 500 jogos).
+// Devolve { igdbId: imageId }. Se a função igdb ainda não tiver essa ação (versão antiga) ou falhar, devolve {}
+// e esses jogos seguem pela pesquisa por título.
+const IDS_PER_REQUEST = 500;
+async function coversOfLinkedGames(games) {
+  const ids = [...new Set(games.map((g) => g.igdbId).filter(Boolean))];
+  const covers = {};
+  for (let i = 0; i < ids.length && !stopRequested; i += IDS_PER_REQUEST) {
+    try {
+      Object.assign(covers, await fetchIgdbCovers(ids.slice(i, i + IDS_PER_REQUEST)));
+    } catch {
+      break;
+    }
+    await sleep(PACE_MS);
+  }
+  return covers;
+}
+
 // Aplica as capas encontradas. Só preenche jogos que continuam sem capa (a pessoa pode ter escolhido outra).
 async function save(updates) {
   if (!updates.size) return true;
@@ -150,7 +178,8 @@ export async function startCovers() {
   pending = pending.filter((id) => !failedIds.has(id));
   failedIds = new Set();
   const skip = new Set(pending);
-  const queue = missing().filter((g) => !skip.has(g.id));
+  let queue = missing().filter((g) => !skip.has(g.id));
+  const total = queue.length;
   const results = new Map();
   const updates = new Map();
   let done = 0;
@@ -158,7 +187,22 @@ export async function startCovers() {
   let failed = 0;
   let failuresInRow = 0;
   let error = null;
-  renderProgress(0, queue.length, 0);
+  renderProgress(0, total, 0);
+
+  const linked = queue.filter((g) => g.igdbId);
+  if (linked.length) {
+    renderProgress(0, total, 0, 'Buscando as capas dos jogos já vinculados à IGDB…');
+    const covers = await coversOfLinkedGames(linked);
+    queue = queue.filter((g) => {
+      if (!isImageId(covers[g.igdbId])) return true;
+      updates.set(g.id, { coverImage: covers[g.igdbId] });
+      found++;
+      done++;
+      return false;
+    });
+    renderProgress(done, total, found);
+  }
+
   for (const game of queue) {
     if (stopRequested) break;
     // Cópias do mesmo jogo na mesma plataforma usam a mesma pesquisa.
@@ -167,7 +211,7 @@ export async function startCovers() {
       const started = Date.now();
       let failure = null;
       try {
-        results.set(key, await searchFor(game, (note) => renderProgress(done, queue.length, found, note)));
+        results.set(key, await searchFor(game, (note) => renderProgress(done, total, found, note)));
         failuresInRow = 0;
       } catch (caught) {
         failure = caught;
@@ -177,26 +221,27 @@ export async function startCovers() {
         error = failure;
         break;
       }
-      if (done + 1 < queue.length) await sleep(PACE_MS - (Date.now() - started));
+      if (done + 1 < total) await sleep(PACE_MS - (Date.now() - started));
       if (failure) {
         // Erro só neste jogo: ele vai para a lista para escolher e a busca segue.
         failed++;
         pending.push(game.id);
         failedIds.add(game.id);
         done++;
-        renderProgress(done, queue.length, found);
+        renderProgress(done, total, found);
         continue;
       }
     }
     const match = pickCover(game.title, results.get(key));
     if (match) {
-      updates.set(game.id, { coverImage: match.coverImage, igdbId: match.id });
+      // Um jogo já vinculado à IGDB mantém o vínculo; só ganha a capa.
+      updates.set(game.id, { coverImage: match.coverImage, igdbId: game.igdbId || match.id });
       found++;
     } else {
       pending.push(game.id);
     }
     done++;
-    renderProgress(done, queue.length, found);
+    renderProgress(done, total, found);
     if (updates.size >= SAVE_EVERY && !await save(updates)) {
       error = new Error('Não foi possível salvar as capas no banco.');
       break;
@@ -207,7 +252,7 @@ export async function startCovers() {
   const summary = `${plural(found, 'capa aplicada', 'capas aplicadas')}${pending.length ? `; ${plural(pending.length, 'jogo para escolher', 'jogos para escolher')}` : ''}`
     + `${failed ? ` (${failed} por falha na pesquisa)` : ''}.`;
   renderIntro();
-  renderProgress(done, queue.length, found, error ? `${databaseError(error)} ${summary}` : `${stopRequested ? 'Busca interrompida' : 'Busca concluída'}: ${summary}`);
+  renderProgress(done, total, found, error ? `${databaseError(error)} ${summary}` : `${stopRequested ? 'Busca interrompida' : 'Busca concluída'}: ${summary}`);
   if (!$('#covers-start').classList.contains('hidden')) $('#covers-start').textContent = 'Continuar a busca';
   notify(error ? `Busca de capas interrompida: ${summary}` : `Capas: ${summary}`);
 }

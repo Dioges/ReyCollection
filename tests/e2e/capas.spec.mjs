@@ -7,6 +7,12 @@ function mockIgdb(mode) {
   const platforms = [{ id: 167, name: 'PlayStation 5' }, { id: 6, name: 'PC (Microsoft Windows)' }, { id: 130, name: 'Nintendo Switch' }, { id: 33, name: 'Game Boy' }];
   window.MOCK_INVOKE = async (body) => {
     if (body.action === 'filters') return { error: null, data: { platforms, genres: [], themes: [] } };
+    if (body.action === 'covers') {
+      window.SEARCHES.push({ ids: body.ids, t: Date.now() });
+      // Função igdb antiga, sem a ação de capas por id.
+      if (mode === 'sem-ids') return { error: { message: 'Edge Function returned a non-2xx status code', context: { status: 400, json: async () => ({ error: 'Ação inválida.' }) } }, data: null };
+      return { error: null, data: { covers: { 77: 'capaVinculada' } } };
+    }
     window.SEARCHES.push({ q: body.q, platform: body.platform, t: Date.now() });
     const failure = (status, payload) => ({ error: { message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => payload } }, data: null });
     // Função igdb antiga: o 429 não diz qual limite foi atingido.
@@ -21,6 +27,8 @@ function mockIgdb(mode) {
         { id: 13, name: 'Sem capa', coverImage: null },
       ],
       Hades: [{ id: 21, name: 'Hades II', coverImage: 'capaH', platforms: ['PC (Microsoft Windows)'] }],
+      // Só aparece sem o filtro de plataforma (a IGDB não lista o jogo na plataforma da coleção).
+      Okami: body.platform ? [] : [{ id: 31, name: 'Ōkami', coverImage: 'capaO', platforms: ['PlayStation 2'] }],
     };
     return { error: null, data: { games: results[body.q] || [] } };
   };
@@ -69,8 +77,9 @@ test.describe('em lote', () => {
     await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
     await expect(page.locator('#covers-count')).toHaveText('Busca concluída: 2 capas aplicadas; 2 jogos para escolher.');
     // As duas cópias de Elden Ring usam a mesma pesquisa; o jogo que já tinha capa não é pesquisado.
+    // Pokémon Red não tem resultado para Game Boy e é pesquisado de novo sem a plataforma.
     const searches = await page.evaluate(() => window.SEARCHES);
-    expect(searches.map((s) => s.q)).toEqual(['Elden Ring', 'Hades', 'Pokémon Red']);
+    expect(searches.map((s) => `${s.q}|${s.platform}`)).toEqual(['Elden Ring|167', 'Hades|6', 'Pokémon Red|33', 'Pokémon Red|']);
     for (let i = 1; i < searches.length; i++) expect(searches[i].t - searches[i - 1].t).toBeGreaterThanOrEqual(3100);
     const covers = Object.fromEntries((await remoteGames(page)).map((g) => [g.id, g.coverImage]));
     expect(covers).toEqual({ elden: 'capaA', 'elden-2': 'capaA', hades: null, red: null, zelda: 'jatem' });
@@ -83,6 +92,37 @@ test.describe('em lote', () => {
     await expect(page.locator('#covers-dialog')).not.toHaveAttribute('open');
     await expect(page.locator('#game-title')).toHaveValue('Hades');
     await expect(page.locator('.cover-option')).toHaveCount(1);
+  });
+
+  test('usa o id dos jogos já vinculados e tenta sem a plataforma quando nada aparece', async ({ page }) => {
+    await page.addInitScript(mockIgdb, 'ok');
+    await openApp(page, 'colecao', { games: [
+      game('ligado', 'Nome Qualquer', 'PlayStation 5', { igdbId: 77 }),
+      game('ligado-sem', 'Elden Ring', 'PlayStation 5', { igdbId: 88 }),
+      game('okami', 'Okami', 'Nintendo Switch'),
+    ] });
+    await useTool(page, 'covers');
+    await page.click('#covers-start');
+    await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
+    await expect(page.locator('#covers-count')).toHaveText('Busca concluída: 3 capas aplicadas.');
+    const saved = Object.fromEntries((await remoteGames(page)).map((g) => [g.id, [g.coverImage, g.igdbId]]));
+    // Pelo id: sem pesquisa por título. Vinculado sem capa na IGDB: pesquisa pelo título, mas mantém o vínculo.
+    expect(saved).toEqual({ ligado: ['capaVinculada', 77], 'ligado-sem': ['capaA', 88], okami: ['capaO', 31] });
+    const searches = await page.evaluate(() => window.SEARCHES.map((s) => s.ids ? `ids:${s.ids.join(',')}` : `${s.q}|${s.platform}`));
+    expect(searches).toEqual(['ids:77,88', 'Elden Ring|167', 'Okami|130', 'Okami|']);
+  });
+
+  test.describe('com uma função igdb antiga', () => {
+    test.use({ allowedErrors: [/^IGDB Edge Function 400/] });
+    test('sem a busca por id, os jogos vinculados vão pela pesquisa por título', async ({ page }) => {
+      await page.addInitScript(mockIgdb, 'sem-ids');
+      await openApp(page, 'colecao', { games: [game('ligado-sem', 'Elden Ring', 'PlayStation 5', { igdbId: 88 })] });
+      await useTool(page, 'covers');
+      await page.click('#covers-start');
+      await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
+      await expect(page.locator('#covers-count')).toHaveText('Busca concluída: 1 capa aplicada.');
+      expect((await remoteGame(page, 'ligado-sem')).coverImage).toBe('capaA');
+    });
   });
 
   test.describe('com o limite de pesquisas', () => {

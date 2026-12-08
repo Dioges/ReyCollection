@@ -79,6 +79,13 @@ export async function searchIgdbGames(query, platformFilter = '') {
   return Array.isArray(data?.games) ? data.games : [];
 }
 
+// Capas de jogos já vinculados à IGDB, pelo id: devolve { [igdbId]: imageId } só com os que têm capa.
+// Cada chamada (até 500 ids) conta como uma pesquisa no limite.
+export async function fetchIgdbCovers(ids) {
+  const data = await invokeIgdb({ action: 'covers', ids });
+  return data?.covers && typeof data.covers === 'object' ? data.covers : {};
+}
+
 export function loadIgdbFilters() {
   if (filterOptions) {
     populateIgdbFilters();

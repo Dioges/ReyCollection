@@ -150,6 +150,17 @@ async function searchGames(query: string, platformId = '', genreId = '') {
   }));
 }
 
+// Capas de vários jogos pelo id da IGDB (jogos já vinculados), numa só consulta: { covers: { id: image_id } }.
+const MAX_COVER_IDS = 500;
+async function coversById(ids: number[]) {
+  const games = await igdbPost('games', `fields cover.image_id; where id = (${ids.join(',')}); limit ${MAX_COVER_IDS};`);
+  const covers: Record<string, string> = {};
+  games.forEach((game: any) => {
+    if (game.cover?.image_id) covers[game.id] = game.cover.image_id;
+  });
+  return covers;
+}
+
 Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
   try {
@@ -175,6 +186,17 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       const games = await searchGames(query, platform, genre);
       storeSearch(key, games);
       return json({ games });
+    }
+    if (body.action === 'covers') {
+      const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(Number))]
+        .filter((id) => Number.isInteger(id) && id > 0);
+      if (!ids.length || ids.length > MAX_COVER_IDS) return json({ error: `Informe de 1 a ${MAX_COVER_IDS} ids de jogos.` }, 400);
+      // Uma consulta com vários jogos conta como uma pesquisa no limite.
+      if (!await consumeSearchQuota(request)) {
+        const detail = await searchLimit(request);
+        return json({ error: 'Limite de pesquisas atingido. Tente novamente mais tarde.', limit: detail?.limit, resetAt: detail?.reset_at }, 429);
+      }
+      return json({ covers: await coversById(ids) });
     }
     return json({ error: 'Ação inválida.' }, 400);
   } catch (error) {
