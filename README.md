@@ -74,6 +74,20 @@ A aplicação chama essa função para buscar jogos e carregar as opções de fi
 
 Para proteger a cota da IGDB, cada usuário pode fazer até 20 pesquisas por minuto e 2.000 por dia. A busca de capas em lote faz no máximo 19 pesquisas por minuto. No limite por minuto, espera o minuto acabar e continua; no limite diário, para na hora e diz a partir de quando dá para continuar (**Continuar a busca**). Quem informa qual limite foi atingido é a função `igdb_search_limit` de `schema.sql`; sem ela, a busca trata todo limite como o por minuto. Uma falha passageira da IGDB num jogo não interrompe o lote: o jogo é tentado de novo uma vez e, se falhar, vai para a lista para escolher e é pesquisado de novo na próxima busca (três falhas seguidas param a busca). A busca começa pelos jogos já vinculados à IGDB (cadastrados pela pesquisa): as capas deles vêm pelo id, numa só consulta que conta como uma pesquisa (ação `covers` da função `igdb`; com a função antiga, eles seguem pela pesquisa por título). Os demais são pesquisados pelo título e pela plataforma e, se nada com capa aparecer, de novo sem a plataforma. Quando a IGDB tem mais de um jogo com o mesmo nome e capas diferentes (ex.: um original e o remake), a capa não é aplicada sozinha: o jogo vai para a lista para escolher. O controle fica na função `igdb_consume_search` de `schema.sql`, por isso execute o `schema.sql` antes de publicar a função; sem ele, a pesquisa responde com erro. Pesquisas, capas e listas de filtros já consultadas ficam num cache no banco (tabela `search_cache` de `schema.sql`, módulo `supabase/functions/igdb/cache.ts`), compartilhado por todos os usuários: o que vem do cache não consulta a IGDB e não conta no limite. Pesquisas valem por 7 dias, capas por 30 e "jogo sem capa" por 3 (depois a IGDB é consultada de novo). A tabela não tem políticas de acesso: só a função lê e grava, com a chave secreta do projeto que o Supabase entrega a ela (`SUPABASE_SECRET_KEYS` ou, em projetos antigos, `SUPABASE_SERVICE_ROLE_KEY`); sem a tabela ou a chave, a função funciona sem cache. Para mudar os limites, altere os números na função SQL e a mensagem em `supabase/functions/igdb/index.ts`.
 
+### Fontes de jogos
+
+A função está preparada para consultar mais de uma fonte de jogos, para não depender só da IGDB. Por enquanto, a única fonte é a IGDB.
+
+| Arquivo | Papel |
+| --- | --- |
+| `index.ts` | Recebe as ações do app (`filters`, `search`, `covers`), responde pelo cache quando pode e confere a cota do usuário. |
+| `orchestrator.ts` | Tenta as fontes em ordem até uma responder (*fallback*): pula as desligadas pelo disjuntor ou sem cota no dia, e uma fonte sem resultado passa a vez para a próxima. |
+| `health.ts` | Disjuntor no banco (tabela `provider_state` e funções `provider_acquire`/`provider_report` de `schema.sql`): três falhas seguidas desligam a fonte por 5 minutos, e um "limite atingido" da própria fonte a desliga pelo tempo que ela pedir. Se o banco falhar, a fonte é liberada. |
+| `providers/types.ts` | O formato comum que toda fonte devolve e os tipos de erro. |
+| `providers/igdb.ts` | Adaptador da IGDB. Uma fonte nova é um arquivo novo aqui, incluído na lista `providers` de `index.ts`. |
+
+O app guarda, além da capa da IGDB (`coverImage`), os campos opcionais `coverUrl` e `coverSource` (capa de outra fonte, só `https`) e `sources` (ids do jogo nas outras fontes). Testes da função: `deno test --no-lock --node-modules-dir=none supabase/functions/igdb/`.
+
 ## Desenvolvimento local
 
 É necessário Node.js 18 ou superior. Configure o projeto Supabase em `supabase-config.js` e execute:

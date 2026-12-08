@@ -154,3 +154,82 @@ revoke all on function public.search_cache_get(text[]) from public, anon, authen
 revoke all on function public.search_cache_put(jsonb) from public, anon, authenticated;
 grant execute on function public.search_cache_get(text[]) to service_role;
 grant execute on function public.search_cache_put(jsonb) to service_role;
+
+-- Estado de cada fonte de jogos (IGDB, TheGamesDB, RAWG...), usado pela Edge Function para não insistir numa
+-- fonte com problema ("disjuntor") e para não passar da cota diária que o app tem em cada fonte.
+-- Sem políticas de acesso: só a função lê e grava, com a chave secreta do projeto.
+create table if not exists public.provider_state (
+  provider text primary key,
+  blocked_until timestamptz,
+  failures integer not null default 0,
+  day_start timestamptz not null default now(),
+  day_count integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.provider_state enable row level security;
+revoke all on table public.provider_state from anon, authenticated;
+
+-- Pede para usar a fonte agora. Devolve 'ok' (e conta a consulta na cota do dia), 'blocked' (desligada
+-- depois de falhas ou de um limite da própria fonte) ou 'quota' (o app gastou a cota diária dela).
+-- daily_cap null = a fonte não tem cota diária.
+create or replace function public.provider_acquire(provider_name text, daily_cap integer)
+returns text
+language plpgsql
+set search_path = ''
+as $$
+declare
+  rec public.provider_state;
+begin
+  insert into public.provider_state (provider) values (provider_name) on conflict (provider) do nothing;
+  select * into rec from public.provider_state where provider = provider_name for update;
+  if rec.blocked_until is not null and rec.blocked_until > now() then
+    return 'blocked';
+  end if;
+  if rec.day_start < now() - interval '1 day' then
+    rec.day_start := now();
+    rec.day_count := 0;
+  end if;
+  if daily_cap is not null and rec.day_count >= daily_cap then
+    update public.provider_state set day_start = rec.day_start, day_count = rec.day_count, updated_at = now()
+     where provider = provider_name;
+    return 'quota';
+  end if;
+  update public.provider_state set day_start = rec.day_start, day_count = rec.day_count + 1, updated_at = now()
+   where provider = provider_name;
+  return 'ok';
+end;
+$$;
+
+-- Registra como foi a consulta. Sucesso zera as falhas. Falha soma uma; na terceira seguida, a fonte fica
+-- desligada por 5 minutos. Depois disso ela é testada de novo, e uma nova falha a desliga outra vez na hora
+-- (o contador só zera com um sucesso). block_seconds desliga já, pelo tempo pedido (ex.: a fonte respondeu
+-- que o limite dela foi atingido).
+create or replace function public.provider_report(provider_name text, ok boolean, block_seconds integer default null)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  insert into public.provider_state (provider) values (provider_name) on conflict (provider) do nothing;
+  if ok then
+    update public.provider_state set failures = 0, blocked_until = null, updated_at = now()
+     where provider = provider_name;
+  else
+    update public.provider_state
+       set failures = failures + 1,
+           blocked_until = case
+             when coalesce(block_seconds, 0) > 0 then now() + make_interval(secs => block_seconds)
+             when failures + 1 >= 3 then now() + interval '5 minutes'
+             else blocked_until
+           end,
+           updated_at = now()
+     where provider = provider_name;
+  end if;
+end;
+$$;
+
+revoke all on function public.provider_acquire(text, integer) from public, anon, authenticated;
+revoke all on function public.provider_report(text, boolean, integer) from public, anon, authenticated;
+grant execute on function public.provider_acquire(text, integer) to service_role;
+grant execute on function public.provider_report(text, boolean, integer) to service_role;
