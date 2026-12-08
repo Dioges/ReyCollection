@@ -46,7 +46,7 @@ alter table public.igdb_usage enable row level security;
 revoke all on table public.igdb_usage from anon, authenticated;
 
 -- Conta uma pesquisa do usuário atual. Devolve false se ele passou de 20 pesquisas por minuto
--- ou de 300 por dia (nesse caso a pesquisa não é contada).
+-- ou de 2.000 por dia (nesse caso a pesquisa não é contada).
 create or replace function public.igdb_consume_search()
 returns boolean
 language plpgsql
@@ -70,7 +70,7 @@ begin
     rec.day_start := now();
     rec.day_count := 0;
   end if;
-  if rec.minute_count >= 20 or rec.day_count >= 300 then
+  if rec.minute_count >= 20 or rec.day_count >= 2000 then
     return false;
   end if;
   update public.igdb_usage
@@ -84,7 +84,7 @@ $$;
 revoke all on function public.igdb_consume_search() from public, anon;
 grant execute on function public.igdb_consume_search() to authenticated;
 
--- Qual limite o usuário atual atingiu, depois de igdb_consume_search() devolver false: 'day' (300 por dia)
+-- Qual limite o usuário atual atingiu, depois de igdb_consume_search() devolver false: 'day' (2.000 por dia)
 -- ou 'minute' (20 por minuto), e quando ele volta (reset_at). Só lê; a Edge Function usa a resposta para
 -- o app saber se vale esperar um minuto ou se a busca só continua no dia seguinte.
 create or replace function public.igdb_search_limit()
@@ -95,7 +95,7 @@ security definer
 set search_path = ''
 as $$
   select case
-    when u.day_count >= 300 and u.day_start >= now() - interval '1 day'
+    when u.day_count >= 2000 and u.day_start >= now() - interval '1 day'
       then jsonb_build_object('limit', 'day', 'reset_at', u.day_start + interval '1 day')
     else jsonb_build_object('limit', 'minute', 'reset_at', u.minute_start + interval '1 minute')
   end

@@ -13,7 +13,8 @@ import { state } from './state.js';
 const PACE_MS = 3200;
 // Grava a cada 10 capas encontradas, para não regravar a coleção inteira a cada jogo.
 const SAVE_EVERY = 10;
-const DAILY_LIMIT = 300;
+const DAILY_LIMIT = 2000;
+const DAILY_LIMIT_TEXT = DAILY_LIMIT.toLocaleString('pt-BR'); // "2.000"
 // Erro passageiro (IGDB fora do ar, conexão instável): tenta de novo uma vez depois de RETRY_MS. Se falhar de
 // novo, o jogo vai para a lista para escolher e a busca segue; MAX_FAILURES jogos seguidos com erro param a busca.
 const RETRY_MS = 5000;
@@ -93,7 +94,7 @@ function renderIntro() {
     ? `${plural(count, 'jogo está sem capa', 'jogos estão sem capa')} (na coleção e na lista de desejos). A busca leva até ${minutes} min, porque a IGDB permite `
       + 'cerca de 20 pesquisas por minuto. As capas cujo título bate com o do jogo são aplicadas sozinhas; '
       + 'os outros jogos ficam numa lista para você escolher a capa.'
-      + (count > DAILY_LIMIT ? ` O limite é de ${DAILY_LIMIT} pesquisas por dia; o que faltar pode ser buscado amanhã.` : '')
+      + (count > DAILY_LIMIT ? ` O limite é de ${DAILY_LIMIT_TEXT} pesquisas por dia; o que faltar pode ser buscado amanhã.` : '')
     : 'Todos os jogos já têm capa.';
   $('#covers-start').classList.toggle('hidden', !count);
   $('#covers-start').textContent = 'Começar';
@@ -205,7 +206,7 @@ async function searchWithRetry(title, filter, progressNote, options = {}) {
       if (error.status === 429) {
         if (error.limit === 'day') {
           const reset = new Date(error.resetAt);
-          if (!Number.isNaN(reset.getTime())) error.message = `Limite de ${DAILY_LIMIT} pesquisas por dia atingido. A busca pode continuar a partir de ${time(reset)}.`;
+          if (!Number.isNaN(reset.getTime())) error.message = `Limite de ${DAILY_LIMIT_TEXT} pesquisas por dia atingido. A busca pode continuar a partir de ${time(reset)}.`;
           throw error;
         }
         if (limitWaits >= 2) throw error;

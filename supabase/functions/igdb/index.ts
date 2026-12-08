@@ -172,10 +172,10 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       if (!await consumeSearchQuota(request)) {
         const detail = await searchLimit(request);
         const error = detail?.limit === 'day'
-          ? 'Limite de 300 pesquisas por dia atingido. Tente novamente amanhã.'
+          ? 'Limite de 2.000 pesquisas por dia atingido. Tente novamente amanhã.'
           : detail?.limit === 'minute'
           ? 'Limite de 20 pesquisas por minuto atingido. Aguarde um minuto e tente novamente.'
-          : 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.';
+          : 'Limite de pesquisas atingido (20 por minuto e 2.000 por dia). Tente novamente mais tarde.';
         return json({ error, limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
       const games = await searchGames(query, platform, genre, versions, limit);

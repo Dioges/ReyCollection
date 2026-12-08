@@ -16,8 +16,8 @@ function mockIgdb(mode) {
     window.SEARCHES.push({ q: body.q, platform: body.platform, versions: body.versions, limit: body.limit, t: Date.now() });
     const failure = (status, payload) => ({ error: { message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => payload } }, data: null });
     // Função igdb antiga: o 429 não diz qual limite foi atingido.
-    if (mode === 'limite') return failure(429, { error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' });
-    if (mode === 'dia') return failure(429, { error: 'Limite de 300 pesquisas por dia atingido. Tente novamente amanhã.', limit: 'day', resetAt: '2026-12-08T13:30:00Z' });
+    if (mode === 'limite') return failure(429, { error: 'Limite de pesquisas atingido (20 por minuto e 2.000 por dia). Tente novamente mais tarde.' });
+    if (mode === 'dia') return failure(429, { error: 'Limite de 2.000 pesquisas por dia atingido. Tente novamente amanhã.', limit: 'day', resetAt: '2026-12-08T13:30:00Z' });
     // A IGDB falha só na pesquisa de Hades.
     if (mode === 'falha' && body.q === 'Hades') return failure(502, { error: 'Não foi possível acessar a IGDB.' });
     const results = {
@@ -199,7 +199,7 @@ test.describe('em lote', () => {
       await useTool(page, 'covers');
       await page.click('#covers-start');
       await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 3000 });
-      await expect(page.locator('#covers-count')).toHaveText(/^Limite de 300 pesquisas por dia atingido\. A busca pode continuar a partir de \d{2}\/\d{2}/);
+      await expect(page.locator('#covers-count')).toHaveText(/^Limite de 2.000 pesquisas por dia atingido\. A busca pode continuar a partir de \d{2}\/\d{2}/);
       await expect(page.locator('#covers-start')).toHaveText('Continuar a busca');
       expect(await page.evaluate(() => window.SEARCHES.length)).toBe(1);
     });
