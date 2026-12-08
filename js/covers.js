@@ -21,12 +21,45 @@ const MAX_FAILURES = 3;
 
 let running = false;
 let stopRequested = false;
-// Jogos sem resultado claro na última busca (ids), para a pessoa escolher a capa.
-let pending = [];
+// Jogos sem resultado claro na última busca (ids), para a pessoa escolher a capa. A lista fica guardada no
+// navegador com o título e a plataforma da época: assim a próxima busca, mesmo depois de recarregar a página,
+// não gasta pesquisas com eles; se o título ou a plataforma mudar, o jogo volta a ser pesquisado.
+const PENDING_KEY = 'rey-covers-pending';
+// id → { id, title, platform } de quando o jogo foi pesquisado.
+let pendingSnapshot = readPendingSnapshot();
+let pending = [...pendingSnapshot.keys()];
 // Jogos da lista que foram parar nela por erro na pesquisa: a próxima busca tenta de novo.
 let failedIds = new Set();
 
 const missing = () => state.games.filter((g) => !isImageId(g.coverImage));
+
+function readPendingSnapshot() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+    return new Map((Array.isArray(list) ? list : []).filter((item) => typeof item?.id === 'string').map((item) => [item.id, item]));
+  } catch {
+    return new Map();
+  }
+}
+
+function savePending() {
+  const games = pending.map((id) => state.games.find((g) => g.id === id)).filter(Boolean);
+  pendingSnapshot = new Map(games.map((g) => [g.id, pendingSnapshot.get(g.id) || { id: g.id, title: g.title, platform: g.platform }]));
+  // Os que entraram por erro na pesquisa não ficam guardados: a próxima busca tenta de novo.
+  const saved = [...pendingSnapshot.values()].filter((item) => !failedIds.has(item.id));
+  try {
+    if (saved.length) localStorage.setItem(PENDING_KEY, JSON.stringify(saved));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Sem armazenamento: a lista vale só até recarregar a página.
+  }
+}
+
+// Continua na lista o jogo ainda sem capa, com o mesmo título e plataforma de quando foi pesquisado.
+const stillPending = (g) => {
+  const snapshot = pendingSnapshot.get(g.id);
+  return !isImageId(g.coverImage) && (!snapshot || (snapshot.title === g.title && snapshot.platform === g.platform));
+};
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 // Espera, mas termina antes se a pessoa pedir para parar.
@@ -71,13 +104,15 @@ function renderProgress(done, total, found, note = '') {
 
 // Lista dos jogos sem resultado claro que continuam sem capa.
 function renderPending() {
-  const games = pending.map((id) => state.games.find((g) => g.id === id)).filter((g) => g && !isImageId(g.coverImage));
+  const games = pending.map((id) => state.games.find((g) => g.id === id)).filter((g) => g && stillPending(g));
   pending = games.map((g) => g.id);
+  savePending();
   const box = $('#covers-pending');
   box.classList.toggle('hidden', !games.length);
   box.innerHTML = games.length
     ? `<p>Escolha a capa destes ${plural(games.length, 'jogo', 'jogos')}, sem resultado claro na IGDB:</p><ul>${games.map((g) => `<li><span><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></span>`
       + `<button type="button" class="cancel-button" data-cover-pending="${esc(g.id)}">Escolher capa</button></li>`).join('')}</ul>`
+      + (running ? '' : '<button type="button" class="text-button covers-retry" id="covers-retry">Pesquisar estes jogos de novo na próxima busca</button>')
     : '';
 }
 
@@ -255,6 +290,15 @@ export async function startCovers() {
   renderProgress(done, total, found, error ? `${databaseError(error)} ${summary}` : `${stopRequested ? 'Busca interrompida' : 'Busca concluída'}: ${summary}`);
   if (!$('#covers-start').classList.contains('hidden')) $('#covers-start').textContent = 'Continuar a busca';
   notify(error ? `Busca de capas interrompida: ${summary}` : `Capas: ${summary}`);
+}
+
+// Tira os jogos da lista para escolher, para a próxima busca pesquisá-los de novo.
+export function retryPendingCovers() {
+  pending = [];
+  failedIds = new Set();
+  pendingSnapshot = new Map();
+  savePending();
+  renderIntro();
 }
 
 export function stopCovers() {

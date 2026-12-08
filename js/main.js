@@ -1,7 +1,7 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
 import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
-import { bindCoversDialog, choosePendingCover, openCoversDialog, startCovers, stopCovers } from './covers.js';
+import { bindCoversDialog, choosePendingCover, openCoversDialog, retryPendingCovers, startCovers, stopCovers } from './covers.js';
 import { authenticate, commit, databaseError, initializeDatabase, OFFLINE_MESSAGE, refreshFromRemote, signOut } from './db.js';
 import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm, syncFinishedField } from './dialog.js';
 import { $, $$ } from './dom.js';
@@ -90,6 +90,7 @@ function handleClick(event) {
   if ((target = closest(event, '[data-action]'))) return handleGameAction(target);
   if ((target = closest(event, '[data-cover-index]'))) return chooseCover(Number(target.dataset.coverIndex));
   if (closest(event, '#cover-search')) return searchCover();
+  if (closest(event, '#cover-requery')) return searchCover($('#cover-query').value);
   if (closest(event, '#cover-remove')) return removeCover();
   if ((target = closest(event, '[data-cover-pending]'))) return choosePendingCover(target.dataset.coverPending);
   // Ferramentas da coleção, na janela do perfil.
@@ -114,6 +115,7 @@ function handleClick(event) {
   if (closest(event, '#bulk-apply')) return applyBulkPlatform();
   if (closest(event, '#covers-start')) return startCovers();
   if (closest(event, '#covers-stop')) return stopCovers();
+  if (closest(event, '#covers-retry')) return retryPendingCovers();
   if (closest(event, '#covers-close')) return $('#covers-dialog').close();
 
   if (closest(event, '#empty-add')) openDialog(null, state.activeView === 'wishlist');
@@ -134,6 +136,12 @@ function handleClick(event) {
 }
 
 function handleKeydown(event) {
+  // Enter no campo "Buscar de novo" da capa busca, em vez de enviar o formulário do jogo.
+  if (event.key === 'Enter' && event.target.id === 'cover-query') {
+    event.preventDefault();
+    searchCover(event.target.value);
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     showView('colecao');

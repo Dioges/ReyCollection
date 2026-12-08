@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformFamily, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, coverUrl, findDuplicate, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, coverUrl, findDuplicate, looseTitleMatch, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -199,4 +199,19 @@ test('normalizeGame guarda finishedAt só para jogos finalizados e com data vál
   assert.equal(normalizeGame({ title: 'A', status: 'Finalizado', finishedAt: '2026-3-4' }).finishedAt, '');
   assert.equal(normalizeGame({ title: 'A', status: 'Jogando', finishedAt: '2026-03-04' }).finishedAt, '');
   assert.equal(normalizeGame({ title: 'A', status: 'Finalizado' }).finishedAt, '');
+});
+
+test('pickCover tolera algarismos romanos, "&" e a série encurtada, mas prefere o título exato', () => {
+  assert.equal(pickCover('Final Fantasy 7', [{ id: 1, name: 'Final Fantasy VII', coverImage: 'ff7' }])?.id, 1);
+  assert.equal(pickCover('Ratchet and Clank', [{ id: 2, name: 'Ratchet & Clank', coverImage: 'rc' }])?.id, 2);
+  assert.equal(pickCover('Zelda: A Link Between Worlds', [{ id: 3, name: 'The Legend of Zelda: A Link Between Worlds', coverImage: 'albw' }])?.id, 3);
+  // Exato vence o parecido: "Mega Man X" não vira "Mega Man 10".
+  assert.equal(pickCover('Mega Man X', [{ id: 4, name: 'Mega Man 10', coverImage: 'mm10' }, { id: 5, name: 'Mega Man X', coverImage: 'mmx' }])?.id, 5);
+  // Dois parecidos com capas diferentes: não é um resultado claro.
+  assert.equal(pickCover('Street Fighter 2', [{ id: 6, name: 'Street Fighter II', coverImage: 'a' }, { id: 7, name: 'Street Fighter II', coverImage: 'b' }]), null);
+  // Edições continuam diferentes do jogo base; subtítulo diferente não bate.
+  assert.equal(pickCover('Cuphead: Physical Edition', [{ id: 8, name: 'Cuphead', coverImage: 'c' }]), null);
+  assert.equal(looseTitleMatch('Zelda: Breath of the Wild', 'The Legend of Zelda: Tears of the Kingdom'), false);
+  assert.equal(looseTitleMatch('Final Fantasy', 'Dissidia Final Fantasy'), false);
+  assert.equal(looseTitleMatch('Mario: Odyssey', 'Super Mario Odyssey'), false);
 });

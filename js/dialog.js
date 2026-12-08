@@ -119,14 +119,25 @@ function renderCover(message = '') {
   $('#cover-status').textContent = message || (hasCover ? 'Capa da IGDB.' : 'Sem capa, o jogo usa uma capa gerada com as cores dele.');
 }
 
-// Busca capas na IGDB pelo título e pela plataforma do formulário. Se nada aparecer para a plataforma,
-// tenta sem ela (nomes de plataforma às vezes diferem). Cada busca conta no limite de pesquisas.
-export async function searchCover() {
-  const title = $('#game-title').value.trim();
+// Campo para repetir a busca da capa com outro nome, sem mexer no título do jogo.
+const refineRow = (term) => '<div class="cover-refine"><input id="cover-query" type="search" maxlength="100" '
+  + `value="${esc(term)}" aria-label="Nome para buscar a capa" placeholder="Outro nome para buscar">`
+  + '<button type="button" class="cancel-button" id="cover-requery">Buscar de novo</button></div>';
+
+function showRefine(term) {
+  $('#cover-results').innerHTML = refineRow(term);
+  $('#cover-results').classList.remove('hidden');
+}
+
+// Busca capas na IGDB pelo título (ou por term, o nome digitado no campo "Buscar de novo") e pela plataforma do
+// formulário. Se nada aparecer para a plataforma, tenta sem ela (nomes de plataforma às vezes diferem).
+// Cada busca conta no limite de pesquisas.
+export async function searchCover(term) {
+  const title = (term ?? $('#game-title').value).trim();
   const status = $('#cover-status');
   if (title.length < 2) {
-    status.textContent = 'Preencha o título para buscar a capa.';
-    $('#game-title').focus();
+    status.textContent = term === undefined ? 'Preencha o título para buscar a capa.' : 'Digite pelo menos 2 caracteres para buscar.';
+    (term === undefined ? $('#game-title') : $('#cover-query')).focus();
     return;
   }
   const platform = $('#game-platform').value;
@@ -143,12 +154,14 @@ export async function searchCover() {
     }
     if (sequence !== coverSequence) return;
     if (!games.length) {
-      status.textContent = 'Nenhuma capa encontrada. Confira o título e tente de novo.';
+      status.textContent = 'Nenhuma capa encontrada. Tente outro nome abaixo.';
+      showRefine(title);
+      $('#cover-query').focus();
       return;
     }
     coverResults = games;
     status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}).${note}`;
-    $('#cover-results').innerHTML = games.map((g, index) => {
+    $('#cover-results').innerHTML = refineRow(title) + games.map((g, index) => {
       const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
       const details = [year, (g.platforms || []).join(', ')].filter(Boolean).join(' · ');
       return `<button type="button" class="cover-option" data-cover-index="${index}" title="${esc(g.name)}">`
@@ -156,7 +169,9 @@ export async function searchCover() {
     }).join('');
     $('#cover-results').classList.remove('hidden');
   } catch (error) {
-    if (sequence === coverSequence) status.textContent = databaseError(error);
+    if (sequence !== coverSequence) return;
+    status.textContent = databaseError(error);
+    showRefine(title);
   } finally {
     if (sequence === coverSequence) $('#cover-search').disabled = false;
   }

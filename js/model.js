@@ -163,8 +163,34 @@ const titleKey = (title) => normalizeName(String(title ?? '').trim().replace(/^t
 // Escolhe, entre os resultados da IGDB, o jogo com o mesmo título e com capa. Devolve null quando não há um
 // resultado claro; nesse caso a pessoa escolhe a capa no formulário. Jogos diferentes com o mesmo nome e capas
 // diferentes (ex.: "Resident Evil 4" de 2005 e o remake de 2023) também não são um resultado claro.
+//
+// Sem nenhum título igual, tenta uma comparação mais tolerante (looseTitleMatch). Ela só vale como segunda opção,
+// para não trocar um acerto exato ("Mega Man X") por um parecido ("Mega Man 10").
 export function pickCover(title, results) {
+  const withCover = (results || []).filter((r) => isImageId(r?.coverImage));
   const key = titleKey(title);
-  const matches = (results || []).filter((r) => isImageId(r?.coverImage) && titleKey(r.name) === key);
-  return new Set(matches.map((r) => r.coverImage)).size === 1 ? matches[0] : null;
+  const unique = (matches) => (new Set(matches.map((r) => r.coverImage)).size === 1 ? matches[0] : null);
+  const exact = withCover.filter((r) => titleKey(r.name) === key);
+  if (exact.length) return unique(exact);
+  return unique(withCover.filter((r) => looseTitleMatch(title, r.name)));
+}
+
+// Algarismos romanos de II a XX, como palavra solta.
+const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13, xiv: 14, xv: 15, xvi: 16, xvii: 17, xviii: 18, xix: 19, xx: 20 };
+const looseKey = (title) => titleKey(String(title ?? '')
+  .replace(/&/g, ' and ')
+  .replace(/\b[ivx]+\b/gi, (word) => ROMAN[word.toLowerCase()] ?? word));
+
+// Comparação tolerante: algarismos romanos ou arábicos ("Final Fantasy 7" = "Final Fantasy VII"), "&" ou "and",
+// e o nome da série encurtado antes do subtítulo ("Zelda: A Link Between Worlds" =
+// "The Legend of Zelda: A Link Between Worlds": o subtítulo é igual e a série da IGDB termina com a do título).
+// Edições ("Physical Edition", "GOTY") continuam diferentes do jogo base.
+export function looseTitleMatch(title, name) {
+  if (looseKey(title) === looseKey(name)) return true;
+  const split = (text) => {
+    const index = String(text ?? '').lastIndexOf(':');
+    return index < 0 ? null : [looseKey(text.slice(0, index)), looseKey(text.slice(index + 1))];
+  };
+  const [ours, theirs] = [split(title), split(name)];
+  return Boolean(ours && theirs && ours[0] && ours[1].length >= 4 && ours[1] === theirs[1] && theirs[0].endsWith(ours[0]));
 }

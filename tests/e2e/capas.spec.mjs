@@ -46,6 +46,17 @@ test.describe('no formulário', () => {
     // Só os resultados com capa viram opções.
     await expect(page.locator('.cover-option')).toHaveCount(2);
     expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Elden Ring', platform: '167' });
+    // O campo "Buscar de novo" usa outro nome sem mudar o título do jogo; Enter busca em vez de salvar.
+    await expect(page.locator('#cover-query')).toHaveValue('Elden Ring');
+    await page.fill('#cover-query', 'Hades');
+    await page.press('#cover-query', 'Enter');
+    await expect(page.locator('.cover-option')).toHaveCount(1);
+    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Hades', platform: '167' });
+    await expect(page.locator('#game-dialog')).toHaveAttribute('open');
+    await expect(page.locator('#game-title')).toHaveValue('Elden Ring');
+    await page.fill('#cover-query', 'Elden Ring');
+    await page.click('#cover-requery');
+    await expect(page.locator('.cover-option')).toHaveCount(2);
     await page.locator('.cover-option').nth(1).click();
     await expect(page.locator('#cover-preview img')).toHaveAttribute('src', /capaB\.jpg$/);
     await submitForm(page);
@@ -110,6 +121,27 @@ test.describe('em lote', () => {
     expect(saved).toEqual({ ligado: ['capaVinculada', 77], 'ligado-sem': ['capaA', 88], okami: ['capaO', 31] });
     const searches = await page.evaluate(() => window.SEARCHES.map((s) => s.ids ? `ids:${s.ids.join(',')}` : `${s.q}|${s.platform}`));
     expect(searches).toEqual(['ids:77,88', 'Elden Ring|167', 'Okami|130', 'Okami|']);
+  });
+
+  test('a lista para escolher continua depois de recarregar e pode ser pesquisada de novo', async ({ page }) => {
+    await page.addInitScript(mockIgdb, 'ok');
+    await openApp(page, 'colecao', { games: [game('hades', 'Hades', 'PC'), game('rpg', 'Sem Resultado', 'PC')] });
+    await useTool(page, 'covers');
+    await page.click('#covers-start');
+    await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
+    await expect(page.locator('#covers-pending strong')).toHaveText(['Hades', 'Sem Resultado']);
+
+    await page.reload();
+    await expect(page.locator('#save-status')).toHaveText(/sincronizada/);
+    await useTool(page, 'covers');
+    await expect(page.locator('#covers-pending strong')).toHaveText(['Hades', 'Sem Resultado']);
+    await expect(page.locator('#covers-start')).toBeHidden();
+
+    // Pesquisar de novo: a lista sai e a busca volta a oferecer os dois jogos.
+    await page.click('#covers-retry');
+    await expect(page.locator('#covers-pending')).toBeHidden();
+    await expect(page.locator('#covers-copy')).toContainText('2 jogos estão sem capa');
+    await expect(page.locator('#covers-start')).toBeVisible();
   });
 
   test.describe('com uma função igdb antiga', () => {
