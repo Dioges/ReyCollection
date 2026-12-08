@@ -117,7 +117,7 @@ async function getFilterOptions() {
 
 // versions: inclui edições e remasters que a IGDB cadastra como versão de outro jogo (version_parent), usado
 // na busca de capas; a pesquisa para cadastrar um jogo mostra só os jogos principais.
-async function searchGames(query: string, platformId = '', genreId = '', versions = false) {
+async function searchGames(query: string, platformId = '', genreId = '', versions = false, limit = 12) {
   const escapedCharacters: Record<string, string> = { '\\': '\\\\', '"': '\\"', '\r': ' ', '\n': ' ' };
   const safeQuery = query.replace(/[\\"\r\n]/g, (character) => escapedCharacters[character]);
   const constraints = versions ? [] : ['version_parent = null'];
@@ -140,7 +140,7 @@ async function searchGames(query: string, platformId = '', genreId = '', version
   if (resolvedPlatformId) constraints.push(`platforms = ${resolvedPlatformId}`);
   if (resolvedGenre?.[1]) constraints.push(`${resolvedGenre[0]}s = ${resolvedGenre[1]}`);
   const where = constraints.length ? ` where ${constraints.join(' & ')};` : '';
-  const body = `fields name, first_release_date, genres.name, platforms.name, cover.image_id, summary; search "${safeQuery}";${where} limit 12;`;
+  const body = `fields name, first_release_date, genres.name, platforms.name, cover.image_id, summary; search "${safeQuery}";${where} limit ${limit};`;
   const games = await igdbPost('games', body);
   return games.map((game: any) => ({
     id: game.id,
@@ -175,7 +175,9 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       const platform = String(body.platform || '');
       const genre = String(body.genre || '');
       const versions = body.versions === true;
-      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre, versions]);
+      // Quantos resultados (a escolha de capa pede mais, de todas as plataformas): de 1 a 50, 12 por padrão.
+      const limit = Math.min(50, Math.max(1, Math.trunc(Number(body.limit)) || 12));
+      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre, versions, limit]);
       const cached = cachedSearch(key);
       if (cached) return json({ games: cached });
       if (!await consumeSearchQuota(request)) {
@@ -187,7 +189,7 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
           : 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.';
         return json({ error, limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
-      const games = await searchGames(query, platform, genre, versions);
+      const games = await searchGames(query, platform, genre, versions, limit);
       storeSearch(key, games);
       return json({ games });
     }

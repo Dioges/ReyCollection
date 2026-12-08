@@ -75,10 +75,15 @@ export async function igdbPlatformFilter(platform) {
 
 // Pesquisa de capas na IGDB: devolve a lista de jogos (cada um com id, name, platforms, coverImage...),
 // incluindo edições e remasters cadastrados como versão de outro jogo (versions; uma função igdb antiga ignora).
-export async function searchIgdbGames(query, platformFilter = '') {
-  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '', versions: true });
+// limit: quantos resultados (a função igdb aceita até 50; uma versão antiga ignora e devolve 12).
+export async function searchIgdbGames(query, platformFilter = '', { limit } = {}) {
+  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '', versions: true, ...(limit ? { limit } : {}) });
   return Array.isArray(data?.games) ? data.games : [];
 }
+
+// Opções para escolher a capa: só pelo nome, de todas as plataformas, com mais resultados.
+export const COVER_OPTIONS_LIMIT = 30;
+export const searchCoverOptions = (query) => searchIgdbGames(query, '', { limit: COVER_OPTIONS_LIMIT });
 
 // Capas de jogos já vinculados à IGDB, pelo id: devolve { [igdbId]: imageId } só com os que têm capa.
 // Cada chamada (até 500 ids) conta como uma pesquisa no limite.

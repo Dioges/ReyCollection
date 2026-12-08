@@ -2,7 +2,7 @@
 import { commit, databaseError } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, getIgdbResult, igdbPlatformFilter, loadIgdbFilters, populateIgdbFilters, searchIgdbGames, selectedFilterPlatform } from './igdb.js';
+import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, searchCoverOptions, selectedFilterPlatform } from './igdb.js';
 import { coverUrl, findDuplicate, isImageId, palettes } from './model.js';
 import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
@@ -129,8 +129,8 @@ function showRefine(term) {
   $('#cover-results').classList.remove('hidden');
 }
 
-// Busca capas na IGDB pelo título (ou por term, o nome digitado no campo "Buscar de novo") e pela plataforma do
-// formulário. Se nada aparecer para a plataforma, tenta sem ela (nomes de plataforma às vezes diferem).
+// Busca capas na IGDB pelo título (ou por term, o nome digitado no campo "Buscar de novo"). Só o nome conta: as
+// opções vêm de todas as plataformas, porque a capa é do jogo e a da plataforma da coleção pode não existir.
 // Cada busca conta no limite de pesquisas.
 export async function searchCover(term) {
   const title = (term ?? $('#game-title').value).trim();
@@ -140,18 +140,12 @@ export async function searchCover(term) {
     (term === undefined ? $('#game-title') : $('#cover-query')).focus();
     return;
   }
-  const platform = $('#game-platform').value;
   resetCoverSearch();
   const sequence = coverSequence;
   $('#cover-search').disabled = true;
   status.textContent = 'Buscando capas na IGDB…';
   try {
-    let games = (await searchIgdbGames(title, await igdbPlatformFilter(platform))).filter((g) => isImageId(g.coverImage));
-    let note = '';
-    if (!games.length && platform && platform !== 'Outro' && sequence === coverSequence) {
-      games = (await searchIgdbGames(title, '')).filter((g) => isImageId(g.coverImage));
-      note = ` Nada para ${platform}; mostrando outras plataformas.`;
-    }
+    const games = (await searchCoverOptions(title)).filter((g) => isImageId(g.coverImage));
     if (sequence !== coverSequence) return;
     if (!games.length) {
       status.textContent = 'Nenhuma capa encontrada. Tente outro nome abaixo.';
@@ -160,7 +154,7 @@ export async function searchCover(term) {
       return;
     }
     coverResults = games;
-    status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}).${note}`;
+    status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}, de todas as plataformas).`;
     $('#cover-results').innerHTML = refineRow(title) + games.map((g, index) => {
       const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
       const details = [year, (g.platforms || []).join(', ')].filter(Boolean).join(' · ');

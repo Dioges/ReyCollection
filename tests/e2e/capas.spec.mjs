@@ -13,7 +13,7 @@ function mockIgdb(mode) {
       if (mode === 'sem-ids') return { error: { message: 'Edge Function returned a non-2xx status code', context: { status: 400, json: async () => ({ error: 'Ação inválida.' }) } }, data: null };
       return { error: null, data: { covers: { 77: 'capaVinculada' } } };
     }
-    window.SEARCHES.push({ q: body.q, platform: body.platform, versions: body.versions, t: Date.now() });
+    window.SEARCHES.push({ q: body.q, platform: body.platform, versions: body.versions, limit: body.limit, t: Date.now() });
     const failure = (status, payload) => ({ error: { message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => payload } }, data: null });
     // Função igdb antiga: o 429 não diz qual limite foi atingido.
     if (mode === 'limite') return failure(429, { error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' });
@@ -40,19 +40,20 @@ test.describe('no formulário', () => {
     await openApp(page);
   });
 
-  test('busca pela plataforma do jogo, escolhe uma capa e remove', async ({ page }) => {
+  test('busca só pelo nome (todas as plataformas), escolhe uma capa e remove', async ({ page }) => {
     await openCard(page, 'bb');
     await page.click('#cover-search');
     // Só os resultados com capa viram opções.
     await expect(page.locator('.cover-option')).toHaveCount(2);
-    // A busca de capas inclui edições e remasters (versões na IGDB).
-    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Elden Ring', platform: '167', versions: true });
+    // A escolha de capa ignora a plataforma, pede mais resultados e inclui edições e remasters (versões na IGDB).
+    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Elden Ring', platform: '', versions: true, limit: 30 });
+    await expect(page.locator('#cover-status')).toHaveText('Escolha a capa (2 resultados, de todas as plataformas).');
     // O campo "Buscar de novo" usa outro nome sem mudar o título do jogo; Enter busca em vez de salvar.
     await expect(page.locator('#cover-query')).toHaveValue('Elden Ring');
     await page.fill('#cover-query', 'Hades');
     await page.press('#cover-query', 'Enter');
     await expect(page.locator('.cover-option')).toHaveCount(1);
-    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Hades', platform: '167' });
+    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Hades', platform: '' });
     await expect(page.locator('#game-dialog')).toHaveAttribute('open');
     await expect(page.locator('#game-title')).toHaveValue('Elden Ring');
     await page.fill('#cover-query', 'Elden Ring');
@@ -108,10 +109,12 @@ test.describe('em lote', () => {
     await expect(page.locator('#covers-copy')).toContainText('A busca já passou por todos os jogos sem capa');
     await expect(page.locator('#covers-start')).toBeHidden();
 
-    // Escolher na própria lista: usa os resultados da busca, sem pesquisar de novo.
+    // Escolher na própria lista: as opções vêm só pelo nome, de todas as plataformas. Hades foi pesquisado pela
+    // plataforma no lote, então abrir pesquisa pelo nome; Pokémon Red já foi pesquisado sem a plataforma.
     const before = await page.evaluate(() => window.SEARCHES.length);
     await page.click('[data-cover-pending="hades"]');
     await expect(page.locator('#covers-pending .pending-options .cover-option')).toHaveCount(1);
+    expect(await page.evaluate(() => window.SEARCHES.at(-1))).toMatchObject({ q: 'Hades', platform: '', limit: 30 });
     await page.click('[data-cover-pending="red"]');
     await expect(page.locator('#covers-pending .pending-note')).toHaveText('Nenhuma capa encontrada com este título.');
     await page.click('[data-cover-pending="hades"]');
@@ -119,7 +122,7 @@ test.describe('em lote', () => {
     await expect(page.locator('#toast')).toHaveText('Capa de “Hades” aplicada.');
     expect(await remoteGame(page, 'hades')).toMatchObject({ coverImage: 'capaH', igdbId: 21 });
     await expect(page.locator('#covers-pending strong')).toHaveText(['Pokémon Red']);
-    expect(await page.evaluate(() => window.SEARCHES.length)).toBe(before);
+    expect(await page.evaluate(() => window.SEARCHES.length)).toBe(before + 1);
 
     // "Buscar por outro nome" abre o formulário já buscando.
     await page.click('[data-cover-pending="red"]');

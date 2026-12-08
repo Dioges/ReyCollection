@@ -3,7 +3,7 @@
 import { commit, databaseError } from './db.js';
 import { openDialog } from './dialog.js';
 import { $, esc } from './dom.js';
-import { fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
+import { COVER_OPTIONS_LIMIT, fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
 import { coverUrl, isImageId, pickCover } from './model.js';
 import { normalizeName } from './platforms.js';
 import { notify } from './render.js';
@@ -142,8 +142,9 @@ function pendingOptions(g) {
   return `${body}<button type="button" class="text-button pending-form" data-cover-form="${id}">Buscar por outro nome no formulário</button>`;
 }
 
-// Abre (ou fecha) a escolha de capa de um jogo da lista. Sem resultados guardados (ex.: depois de recarregar
-// a página), pesquisa: conta uma pesquisa no limite (duas, se precisar tentar sem a plataforma).
+// Abre (ou fecha) a escolha de capa de um jogo da lista. As opções vêm só pelo nome, de todas as plataformas:
+// as da busca em lote quando ela já pesquisou assim; senão (ou depois de recarregar a página), pesquisa (conta
+// uma pesquisa no limite).
 export async function togglePendingCover(id) {
   if (running) return;
   if (expanded === id) {
@@ -159,7 +160,7 @@ export async function togglePendingCover(id) {
   if (pendingResults.has(id)) return;
   let note = '';
   try {
-    pendingResults.set(id, withCover(await searchFor(game, () => {})));
+    pendingResults.set(id, withCover(await searchWithRetry(game.title, '', () => {}, { limit: COVER_OPTIONS_LIMIT })));
   } catch (error) {
     note = databaseError(error);
   }
@@ -193,12 +194,12 @@ const time = (date) => date.toLocaleString('pt-BR', { day: '2-digit', month: '2-
 // - sessão inválida (401/403): para a busca;
 // - pesquisa recusada (400, ex.: título curto demais): o jogo vai para a lista, sem tentar de novo;
 // - outros (IGDB fora do ar, conexão): tenta de novo uma vez; se falhar, o jogo vai para a lista (skippable).
-async function searchWithRetry(title, filter, progressNote) {
+async function searchWithRetry(title, filter, progressNote, options = {}) {
   let limitWaits = 0;
   let retried = false;
   for (;;) {
     try {
-      return await searchIgdbGames(title, filter);
+      return await searchIgdbGames(title, filter, options);
     } catch (error) {
       if (stopRequested) throw stopped();
       if (error.status === 429) {
@@ -227,15 +228,18 @@ async function searchWithRetry(title, filter, progressNote) {
   }
 }
 
-// Resultados da IGDB para um jogo: pela plataforma dele e, se nada com capa aparecer (o nome da plataforma
-// pode não bater com o da IGDB), de novo sem a plataforma, como no formulário. São duas pesquisas no limite.
+// Resultados da IGDB para um jogo na busca em lote: pela plataforma dele (para a capa aplicada sozinha ser a do
+// jogo certo) e, se nada com capa aparecer (o nome da plataforma pode não bater com o da IGDB), de novo só pelo
+// nome, já com as opções de escolha (todas as plataformas). Devolve { games, allPlatforms }.
 async function searchFor(game, progressNote) {
   const filter = await igdbPlatformFilter(game.platform);
-  const results = await searchWithRetry(game.title, filter, progressNote);
-  if (!filter || results.some((r) => isImageId(r?.coverImage))) return results;
-  await sleep(PACE_MS);
-  if (stopRequested) throw stopped();
-  return searchWithRetry(game.title, '', progressNote);
+  if (filter) {
+    const games = await searchWithRetry(game.title, filter, progressNote);
+    if (games.some((r) => isImageId(r?.coverImage))) return { games, allPlatforms: false };
+    await sleep(PACE_MS);
+    if (stopRequested) throw stopped();
+  }
+  return { games: await searchWithRetry(game.title, '', progressNote, { limit: COVER_OPTIONS_LIMIT }), allPlatforms: true };
 }
 
 // Primeira etapa: capas dos jogos já vinculados à IGDB, pelo id (exato e com uma pesquisa para até 500 jogos).
@@ -334,14 +338,15 @@ export async function startCovers() {
         continue;
       }
     }
-    const match = pickCover(game.title, results.get(key));
+    const match = pickCover(game.title, results.get(key).games);
     if (match) {
       // Um jogo já vinculado à IGDB mantém o vínculo; só ganha a capa.
       updates.set(game.id, { coverImage: match.coverImage, igdbId: game.igdbId || match.id });
       found++;
     } else {
       pending.push(game.id);
-      pendingResults.set(game.id, withCover(results.get(key)));
+      // Só guarda as opções quando já são de todas as plataformas; senão, a escolha pesquisa pelo nome.
+      if (results.get(key).allPlatforms) pendingResults.set(game.id, withCover(results.get(key).games));
     }
     done++;
     renderProgress(done, total, found);
