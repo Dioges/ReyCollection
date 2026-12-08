@@ -36,7 +36,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Confere os tipos da Edge Function da IGDB (Deno), para pegar erros antes do deploy da função.
+  # Confere os tipos e roda os testes da Edge Function da IGDB (Deno), para pegar erros antes do deploy da função.
   funcao-igdb:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,3 +47,5 @@ jobs:
           deno-version: v2.x
       - name: Tipos da função igdb
         run: deno check --node-modules-dir=none supabase/functions/igdb/index.ts
+      - name: Testes da função igdb
+        run: deno test --no-lock --node-modules-dir=none supabase/functions/igdb/

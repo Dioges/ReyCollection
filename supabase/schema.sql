@@ -105,3 +105,52 @@ $$;
 
 revoke all on function public.igdb_search_limit() from public, anon;
 grant execute on function public.igdb_search_limit() to authenticated;
+
+-- Cache das consultas às fontes de jogos (IGDB e, depois, outras), compartilhado por todos os usuários:
+-- a mesma pesquisa ou a mesma capa não é buscada de novo, e uma consulta respondida pelo cache não gasta
+-- a cota de ninguém. A chave diz a fonte e o tipo de consulta (ex.: "igdb:search:[...]", "igdb:cover:1942").
+-- Sem políticas de acesso: só a Edge Function, com a chave secreta do projeto, lê e grava. Se os navegadores
+-- pudessem gravar, alguém poderia pôr resultados falsos que os outros veriam.
+create table if not exists public.search_cache (
+  key text primary key,
+  payload jsonb not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists search_cache_expires_at on public.search_cache (expires_at);
+alter table public.search_cache enable row level security;
+revoke all on table public.search_cache from anon, authenticated;
+
+-- Lê várias chaves de uma vez (as capas de uma busca em lote chegam a 500), ignorando as vencidas.
+create or replace function public.search_cache_get(keys text[])
+returns table (key text, payload jsonb)
+language sql
+stable
+set search_path = ''
+as $$
+  select c.key, c.payload from public.search_cache c
+  where c.key = any(keys) and c.expires_at > now();
+$$;
+
+-- Grava (ou renova) entradas: [{ "key": ..., "payload": ..., "ttl": segundos }]. Aproveita para apagar
+-- até 500 entradas vencidas, para a tabela não crescer sem limite.
+create or replace function public.search_cache_put(entries jsonb)
+returns void
+language sql
+set search_path = ''
+as $$
+  insert into public.search_cache (key, payload, expires_at)
+  select e->>'key', e->'payload', now() + make_interval(secs => (e->>'ttl')::int)
+  from jsonb_array_elements(entries) e
+  where e->>'key' is not null and e ? 'payload' and (e->>'ttl')::int > 0
+  on conflict (key) do update
+    set payload = excluded.payload, expires_at = excluded.expires_at, created_at = now();
+  delete from public.search_cache
+  where key in (select key from public.search_cache where expires_at < now() limit 500);
+$$;
+
+revoke all on function public.search_cache_get(text[]) from public, anon, authenticated;
+revoke all on function public.search_cache_put(jsonb) from public, anon, authenticated;
+grant execute on function public.search_cache_get(text[]) to service_role;
+grant execute on function public.search_cache_put(jsonb) to service_role;

@@ -1,4 +1,5 @@
 import { withSupabase } from 'npm:@supabase/server@1';
+import { coverKey, createCache, filtersKey, searchKey, secretKey, TTL } from './cache.ts';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
   status,
@@ -10,27 +11,8 @@ let tokenExpiresAt = 0;
 let cachedFilters: { platforms: any[]; genres: any[]; themes: any[] } | null = null;
 let filtersExpiresAt = 0;
 
-// Cache das pesquisas recentes nesta instância da função: repetir uma pesquisa não gasta a cota da IGDB
-// nem a do usuário. Map mantém a ordem de inserção, então o primeiro item é o mais antigo.
-const SEARCH_CACHE_TTL = 10 * 60 * 1000;
-const SEARCH_CACHE_MAX = 200;
-const searchCache = new Map<string, { games: unknown[]; expiresAt: number }>();
-
-function cachedSearch(key: string) {
-  const entry = searchCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    searchCache.delete(key);
-    return null;
-  }
-  return entry.games;
-}
-
-function storeSearch(key: string, games: unknown[]) {
-  searchCache.delete(key);
-  searchCache.set(key, { games, expiresAt: Date.now() + SEARCH_CACHE_TTL });
-  while (searchCache.size > SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value!);
-}
+// Cache no banco (cache.ts), compartilhado por todos: o que ele responde não gasta a cota da IGDB nem a do usuário.
+const cache = createCache({ url: Deno.env.get('SUPABASE_URL'), key: secretKey((name) => Deno.env.get(name)) });
 
 // Conta uma pesquisa na cota do usuário (função igdb_consume_search em supabase/schema.sql).
 // Usa o token de quem chamou, então o banco sabe de quem é a cota (auth.uid()).
@@ -101,6 +83,12 @@ async function igdbPost(endpoint: string, body: string) {
 
 async function getFilterOptions() {
   if (cachedFilters && Date.now() < filtersExpiresAt) return cachedFilters;
+  const stored = (await cache.get([filtersKey('igdb')])).get(filtersKey('igdb')) as typeof cachedFilters | undefined;
+  if (stored?.platforms?.length) {
+    cachedFilters = stored;
+    filtersExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+    return cachedFilters;
+  }
   const [platforms, genres, themes] = await Promise.all([
     igdbPost('platforms', 'fields id, name, generation, platform_type.name; sort name asc; limit 500;'),
     igdbPost('genres', 'fields id, name; sort name asc; limit 500;'),
@@ -112,6 +100,7 @@ async function getFilterOptions() {
     themes: themes.map(({ id, name }: any) => ({ id, name })).filter((item: any) => item.name),
   };
   filtersExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  await cache.put([{ key: filtersKey('igdb'), payload: cachedFilters, ttl: TTL.filters }]);
   return cachedFilters;
 }
 
@@ -177,9 +166,9 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       const versions = body.versions === true;
       // Quantos resultados (a escolha de capa pede mais, de todas as plataformas): de 1 a 50, 12 por padrão.
       const limit = Math.min(50, Math.max(1, Math.trunc(Number(body.limit)) || 12));
-      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre, versions, limit]);
-      const cached = cachedSearch(key);
-      if (cached) return json({ games: cached });
+      const key = searchKey('igdb', { query, platform, genre, versions, limit });
+      const cached = (await cache.get([key])).get(key);
+      if (Array.isArray(cached)) return json({ games: cached, cached: true });
       if (!await consumeSearchQuota(request)) {
         const detail = await searchLimit(request);
         const error = detail?.limit === 'day'
@@ -190,19 +179,35 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
         return json({ error, limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
       const games = await searchGames(query, platform, genre, versions, limit);
-      storeSearch(key, games);
+      await cache.put([{ key, payload: games, ttl: TTL.search }]);
       return json({ games });
     }
     if (body.action === 'covers') {
       const ids = [...new Set<number>((Array.isArray(body.ids) ? body.ids : []).map(Number))]
         .filter((id) => Number.isInteger(id) && id > 0);
       if (!ids.length || ids.length > MAX_COVER_IDS) return json({ error: `Informe de 1 a ${MAX_COVER_IDS} ids de jogos.` }, 400);
-      // Uma consulta com vários jogos conta como uma pesquisa no limite.
+      // O cache guarda { image } por jogo, inclusive image null (a IGDB não tem capa), para não perguntar de novo.
+      const stored = await cache.get(ids.map((id) => coverKey('igdb', id)));
+      const covers: Record<string, string> = {};
+      const missing: number[] = [];
+      ids.forEach((id) => {
+        const entry = stored.get(coverKey('igdb', id)) as { image?: string | null } | undefined;
+        if (!entry) missing.push(id);
+        else if (entry.image) covers[id] = entry.image;
+      });
+      if (!missing.length) return json({ covers, cached: true });
+      // Uma consulta com vários jogos conta como uma pesquisa no limite; só os que faltam no cache vão à IGDB.
       if (!await consumeSearchQuota(request)) {
         const detail = await searchLimit(request);
         return json({ error: 'Limite de pesquisas atingido. Tente novamente mais tarde.', limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
-      return json({ covers: await coversById(ids) });
+      const found = await coversById(missing);
+      await cache.put(missing.map((id) => ({
+        key: coverKey('igdb', id),
+        payload: { image: found[id] || null },
+        ttl: found[id] ? TTL.cover : TTL.noCover,
+      })));
+      return json({ covers: { ...covers, ...found } });
     }
     return json({ error: 'Ação inválida.' }, 400);
   } catch (error) {
