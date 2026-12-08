@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { joinWithinLimit, shortTitle, slug, todayLocal } from '../js/format.js';
 import { canonicalPlatform, formPlatformGroups, platformChoice, platformFamily, platformType } from '../js/platforms.js';
 import { platformIcon } from '../js/icons.js';
-import { applyLocalChanges, captureGames, coverUrl, findDuplicate, looseTitleMatch, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
+import { applyLocalChanges, captureGames, coverUrl, findDuplicate, hasCover, isCoverUrl, looseTitleMatch, mergeByNewest, mergeImport, normalizeGame, normalizeGames, pickCover, revertOperation } from '../js/model.js';
 
 const game = (id, extra = {}) => ({ id, title: `Jogo ${id}`, updatedAt: 1, ...extra });
 
@@ -214,4 +214,31 @@ test('pickCover tolera algarismos romanos, "&" e a série encurtada, mas prefere
   assert.equal(looseTitleMatch('Zelda: Breath of the Wild', 'The Legend of Zelda: Tears of the Kingdom'), false);
   assert.equal(looseTitleMatch('Final Fantasy', 'Dissidia Final Fantasy'), false);
   assert.equal(looseTitleMatch('Mario: Odyssey', 'Super Mario Odyssey'), false);
+});
+
+test('normalizeGame guarda a capa e os ids de outras fontes, só com valores válidos', () => {
+  const g = normalizeGame({
+    title: 'Hades', coverUrl: 'https://cdn.thegamesdb.net/images/original/boxart/front/1-1.jpg', coverSource: 'tgdb',
+    sources: { tgdb: 1234, rawg: 'hades', 'Inválido!': 1, vazio: '', objeto: { a: 1 } },
+  });
+  assert.equal(g.coverUrl, 'https://cdn.thegamesdb.net/images/original/boxart/front/1-1.jpg');
+  assert.equal(g.coverSource, 'tgdb');
+  assert.deepEqual(g.sources, { tgdb: 1234, rawg: 'hades' });
+  // Jogos antigos, sem os campos, recebem os valores vazios.
+  const old = normalizeGame({ title: 'Antigo' });
+  assert.deepEqual([old.coverUrl, old.coverSource, old.sources], [null, null, {}]);
+  // Só https; sem coverUrl válida, a fonte também é descartada.
+  for (const url of ['http://x.com/a.jpg', 'javascript:alert(1)', 'capa.jpg', `https://x.com/${'a'.repeat(500)}`]) {
+    assert.equal(isCoverUrl(url), false, url);
+    assert.deepEqual(normalizeGame({ title: 'X', coverUrl: url, coverSource: 'tgdb' }).coverSource, null);
+  }
+  assert.equal(normalizeGame({ title: 'X', coverUrl: 'https://x.com/a.jpg', coverSource: 'TGDB inválida' }).coverSource, null);
+  assert.deepEqual(normalizeGame({ title: 'X', sources: ['a'] }).sources, {});
+});
+
+test('hasCover vale para a capa da IGDB e para a de outra fonte', () => {
+  assert.equal(hasCover({ coverImage: 'co1abc' }), true);
+  assert.equal(hasCover({ coverUrl: 'https://x.com/a.jpg' }), true);
+  assert.equal(hasCover({ coverImage: null, coverUrl: null }), false);
+  assert.equal(hasCover({ coverUrl: 'http://x.com/a.jpg' }), false);
 });

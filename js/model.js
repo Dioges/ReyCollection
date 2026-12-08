@@ -19,6 +19,33 @@ export const coverUrl = (imageId, size = 't_cover_big_2x') => `https://images.ig
 
 const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''));
 
+// Capa vinda de uma fonte que não é a IGDB (TheGamesDB, Giant Bomb...): endereço completo, só https.
+export function isCoverUrl(value) {
+  if (typeof value !== 'string' || value.length > 500) return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+// Nome de uma fonte de dados de jogos ("igdb", "tgdb", "rawg"...).
+const SOURCE_NAME = /^[a-z][a-z0-9-]{0,19}$/;
+const SOURCE_ID = /^[\w.:-]{1,64}$/;
+const MAX_SOURCES = 10;
+
+// Ids do jogo em cada fonte ({ tgdb: 1234, rawg: 'hades' }). O da IGDB continua em igdbId.
+function normalizeSources(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw)
+    .filter(([name, id]) => SOURCE_NAME.test(name) && (typeof id === 'number' || typeof id === 'string') && SOURCE_ID.test(String(id)))
+    .slice(0, MAX_SOURCES);
+  return Object.fromEntries(entries);
+}
+
+// O jogo tem capa: da IGDB (coverImage) ou de outra fonte (coverUrl).
+export const hasCover = (g) => isImageId(g?.coverImage) || isCoverUrl(g?.coverUrl);
+
 // Valida e normaliza um jogo vindo do banco, do localStorage antigo ou de um backup importado.
 export function normalizeGame(raw, index = 0) {
   if (!raw || typeof raw !== 'object') return null;
@@ -52,6 +79,10 @@ export function normalizeGame(raw, index = 0) {
     cover: Number.isInteger(cover) && cover >= 0 ? cover : index % palettes.length,
     igdbId: Number.isInteger(igdbId) && igdbId > 0 ? igdbId : null,
     coverImage: isImageId(coverImage) ? coverImage : null,
+    // Capa de outra fonte; vale quando não há capa da IGDB. coverSource diz de qual fonte ela veio.
+    coverUrl: isCoverUrl(raw.coverUrl) ? raw.coverUrl : null,
+    coverSource: isCoverUrl(raw.coverUrl) && SOURCE_NAME.test(String(raw.coverSource ?? '')) ? raw.coverSource : null,
+    sources: normalizeSources(raw.sources),
   };
 }
 

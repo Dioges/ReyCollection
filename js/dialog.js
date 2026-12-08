@@ -10,6 +10,9 @@ import { state } from './state.js';
 
 // Jogo da IGDB escolhido no formulário (ou o vínculo IGDB e a capa do jogo em edição): { id, coverImage }.
 let selectedIgdbGame = null;
+// Capa de outra fonte do jogo em edição ({ url, source }). Some quando se escolhe uma capa da IGDB ou se
+// remove a capa; senão, é mantida ao salvar.
+let externalCover = null;
 // Resultados da busca de capa e identificador da busca mais recente (respostas antigas são descartadas).
 let coverResults = [];
 let coverSequence = 0;
@@ -56,6 +59,7 @@ export function openDialog(game = null, wishlist = false, options = {}) {
   $('#game-form').reset();
   clearIgdbResults();
   selectedIgdbGame = game?.igdbId || game?.coverImage ? { id: game.igdbId, coverImage: game.coverImage } : null;
+  externalCover = game?.coverUrl ? { url: game.coverUrl, source: game.coverSource } : null;
   resetCoverSearch();
   $('#igdb-results').innerHTML = '';
   $('#igdb-search-status').textContent = 'A pesquisa usa o catálogo da IGDB.';
@@ -183,12 +187,14 @@ export function chooseCover(index) {
   const game = coverResults[index];
   if (!game) return;
   selectedIgdbGame = { id: selectedIgdbGame?.id || game.id, coverImage: game.coverImage };
+  externalCover = null;
   resetCoverSearch();
   renderCover('Capa escolhida. Salve para gravar.');
 }
 
 export function removeCover() {
   selectedIgdbGame = selectedIgdbGame ? { ...selectedIgdbGame, coverImage: null } : null;
+  externalCover = null;
   resetCoverSearch();
   renderCover('Capa removida. Salve para gravar.');
 }
@@ -202,6 +208,7 @@ export function selectIgdbGame(index) {
   const source = getIgdbResult(index);
   if (!source) return;
   selectedIgdbGame = { id: source.id, coverImage: source.coverImage };
+  externalCover = null;
   $('#game-title').value = source.name || '';
   $('#game-genre').value = joinWithinLimit(source.genres || [], 200);
   const platform = platformChoice(source.platforms || [], selectedFilterPlatform());
@@ -242,6 +249,10 @@ function readForm(old) {
     cover: old?.cover ?? Math.floor(Math.random() * palettes.length),
     igdbId: selectedIgdbGame?.id || null,
     coverImage: selectedIgdbGame?.coverImage || null,
+    coverUrl: externalCover?.url || null,
+    coverSource: externalCover?.source || null,
+    // Ids do jogo nas outras fontes: o formulário não os altera.
+    sources: old?.sources || {},
   };
 }
 

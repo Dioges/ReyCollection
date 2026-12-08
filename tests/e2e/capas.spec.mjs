@@ -82,6 +82,39 @@ test.describe('no formulário', () => {
   });
 });
 
+test.describe('capa de outra fonte', () => {
+  const TGDB = 'https://cdn.thegamesdb.net/images/original/boxart/front/9-1.jpg';
+  const GAMES = [
+    game('ext', 'Hades', 'PC', { coverUrl: TGDB, coverSource: 'tgdb', sources: { tgdb: 9 } }),
+    game('sem', 'Elden Ring', 'PlayStation 5'),
+  ];
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(mockIgdb, 'ok');
+    await openApp(page, 'colecao', { games: GAMES });
+  });
+
+  test('conta como capa: a busca em lote não a substitui', async ({ page }) => {
+    await useTool(page, 'covers');
+    await expect(page.locator('#covers-copy')).toContainText('1 jogo está sem capa');
+  });
+
+  test('editar mantém a capa e os ids; escolher uma capa da IGDB troca só a capa', async ({ page }) => {
+    await openCard(page, 'ext');
+    await page.fill('#game-notes', 'editado');
+    await submitForm(page);
+    await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+    expect(await remoteGame(page, 'ext')).toMatchObject({ notes: 'editado', coverUrl: TGDB, coverSource: 'tgdb', sources: { tgdb: 9 } });
+
+    await openCard(page, 'ext');
+    await page.click('#cover-search');
+    await page.locator('.cover-option').first().click();
+    await submitForm(page);
+    await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+    expect(await remoteGame(page, 'ext')).toMatchObject({ coverImage: 'capaH', igdbId: 21, coverUrl: null, coverSource: null, sources: { tgdb: 9 } });
+  });
+});
+
 test.describe('em lote', () => {
   test('aplica as capas certas, espaça as pesquisas e lista os jogos para escolher', async ({ page }) => {
     await page.addInitScript(mockIgdb, 'ok');

@@ -4,7 +4,7 @@ import { commit, databaseError } from './db.js';
 import { openDialog } from './dialog.js';
 import { $, esc } from './dom.js';
 import { COVER_OPTIONS_LIMIT, fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
-import { coverUrl, isImageId, pickCover } from './model.js';
+import { coverUrl, hasCover, isImageId, pickCover } from './model.js';
 import { normalizeName } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -37,7 +37,7 @@ const pendingResults = new Map();
 let expanded = null;
 let expandedNote = '';
 
-const missing = () => state.games.filter((g) => !isImageId(g.coverImage));
+const missing = () => state.games.filter((g) => !hasCover(g));
 
 function readPendingSnapshot() {
   try {
@@ -64,7 +64,7 @@ function savePending() {
 // Continua na lista o jogo ainda sem capa, com o mesmo título e plataforma de quando foi pesquisado.
 const stillPending = (g) => {
   const snapshot = pendingSnapshot.get(g.id);
-  return !isImageId(g.coverImage) && (!snapshot || (snapshot.title === g.title && snapshot.platform === g.platform));
+  return !hasCover(g) && (!snapshot || (snapshot.title === g.title && snapshot.platform === g.platform));
 };
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -269,7 +269,7 @@ async function save(updates) {
   return commit(() => {
     state.games = state.games.map((g) => {
       const update = batch.get(g.id);
-      return update && !isImageId(g.coverImage) ? { ...g, ...update, updatedAt: Date.now() } : g;
+      return update && !hasCover(g) ? { ...g, ...update, updatedAt: Date.now() } : g;
     });
   }, { changed: [...batch.keys()] });
 }
