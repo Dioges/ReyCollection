@@ -73,3 +73,19 @@ test('Selecionar todos usa os filtros; sair da tela ou Cancelar limpa a seleçã
   expect(await titles(page)).toHaveLength(2);
   await expect(page.locator('#collection-grid .game-card.selected')).toHaveCount(0);
 });
+
+test('Esc cancela a seleção, mas não enquanto um diálogo está aberto', async ({ page }) => {
+  await openApp(page, 'colecao', { games: GAMES });
+  await page.click('#select-toggle');
+  await openCard(page, 'a');
+  await expect(page.locator('#selection-count')).toHaveText('1 jogo selecionado');
+  // Com o perfil aberto, o Esc fecha só o diálogo.
+  await page.click('#account-button');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#account-dialog')).not.toHaveAttribute('open');
+  await expect(page.locator('#selection-bar')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#selection-bar')).toBeHidden();
+  await expect(page.locator('#select-toggle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#collection-grid .game-card.selected')).toHaveCount(0);
+});

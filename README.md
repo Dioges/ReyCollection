@@ -116,7 +116,7 @@ Rode `npm test` (Node 18 ou superior). Os testes ficam em `tests/` e cobrem as r
 
 ### Testes no navegador (E2E)
 
-Os testes em `tests/e2e/` usam o [Playwright](https://playwright.dev) para abrir o app no navegador e conferir os fluxos principais: cadastro, aviso de repetido, mídia digital, excluir e desfazer, pesquisa e capas da IGDB (no formulário e em lote, com o limite de pesquisas), importação de backup e do GameEye, "Comprei!", sincronização entre dispositivos, telas, filtros, tema e a tela de celular. O Supabase e a IGDB são simulados (`tests/e2e/fixtures/mock-supabase.js`): nenhum teste toca no banco real nem precisa de credenciais. Um teste falha também se aparecer erro no console da página.
+Os testes em `tests/e2e/` usam o [Playwright](https://playwright.dev) para abrir o app no navegador e conferir os fluxos principais: cadastro, aviso de repetido, mídia digital, excluir e desfazer, pesquisa e capas da IGDB (no formulário e em lote, com o limite de pesquisas), importação de backup e do GameEye, "Comprei!", sincronização entre dispositivos, conta (sessão anônima, vincular, entrar em conta existente e migração do formato antigo), status de gravação, tela de início, telas, filtros, tema e a tela de celular. Eles servem também de contrato para a migração do app: o app novo precisa passar nos mesmos testes. O Supabase e a IGDB são simulados (`tests/e2e/fixtures/mock-supabase.js`): nenhum teste toca no banco real nem precisa de credenciais. Um teste falha também se aparecer erro no console da página.
 
 ```bash
 npm install
@@ -124,6 +124,6 @@ npx playwright install chromium   # uma vez
 npm run test:e2e
 ```
 
-O Playwright sobe o `server.mjs` sozinho na porta 3100 (mude com `E2E_PORT`). Para usar o Edge ou o Chrome já instalados em vez do Chromium baixado, rode com `PW_CHANNEL=msedge` ou `PW_CHANNEL=chrome`. O CSV de `tests/e2e/fixtures/gameeye.csv` tem dados inventados no formato do GameEye.
+O Playwright 1.65 pede Node 20 ou superior. O Playwright sobe o `server.mjs` sozinho na porta 3100 (mude com `E2E_PORT`). Para usar o Edge ou o Chrome já instalados em vez do Chromium baixado, rode com `PW_CHANNEL=msedge` ou `PW_CHANNEL=chrome`. O CSV de `tests/e2e/fixtures/gameeye.csv` tem dados inventados no formato do GameEye.
 
 No GitHub, o workflow `.github/workflows/testes.yml` confere a sintaxe dos módulos e roda os testes do Node e os do navegador a cada push e pull request. Um segundo job roda `deno check` na função `supabase/functions/igdb`, para um erro de tipo aparecer antes do deploy da função. Para conferir localmente, com o [Deno](https://deno.com) instalado: `deno check --node-modules-dir=none supabase/functions/igdb/index.ts`.

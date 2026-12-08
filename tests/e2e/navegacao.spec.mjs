@@ -66,3 +66,21 @@ test('filtro por mídia: só físicos ou só digitais', async ({ page }) => {
   expect(await sorted()).toEqual(['Bloodborne', 'Halo']);
   await expect(page.locator('#collection-count')).toHaveText('2');
 });
+
+test('a coleção alterna entre grade e lista', async ({ page }) => {
+  await openApp(page);
+  const grid = page.locator('#collection-grid');
+  await expect(grid).not.toHaveClass(/\blist-view\b/);
+  await page.click('#view-toggle');
+  await expect(grid).toHaveClass(/\blist-view\b/);
+  await expect(grid.locator('.game-card')).toHaveCount(7);
+  await page.click('#view-toggle');
+  await expect(grid).not.toHaveClass(/\blist-view\b/);
+});
+
+test('Ctrl+K leva para a coleção com a busca em foco', async ({ page }) => {
+  await openApp(page, 'inicio');
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#view-colecao')).toBeVisible();
+  await expect(page.locator('#search-input')).toBeFocused();
+});
