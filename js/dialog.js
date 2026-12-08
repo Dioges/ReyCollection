@@ -2,7 +2,7 @@
 import { commit, databaseError } from './db.js';
 import { $, esc } from './dom.js';
 import { joinWithinLimit, todayLocal } from './format.js';
-import { clearIgdbResults, getIgdbResult, loadIgdbFilters, populateIgdbFilters, searchCoverOptions, selectedFilterPlatform } from './igdb.js';
+import { clearIgdbResults, fetchMoreCoverOptions, getIgdbResult, loadIgdbFilters, populateIgdbFilters, searchCoverOptions, selectedFilterPlatform } from './igdb.js';
 import { coverFields, coverSrc, findDuplicate, hasCover, palettes, sourceLabel } from './model.js';
 import { formPlatformGroups, platformChoice } from './platforms.js';
 import { notify } from './render.js';
@@ -18,6 +18,9 @@ let sources = {};
 // Resultados da busca de capa e identificador da busca mais recente (respostas antigas são descartadas).
 let coverResults = [];
 let coverSequence = 0;
+// Nome da busca de capa mais recente e se as opções da SteamGridDB já foram acrescentadas.
+let coverTerm = '';
+let moreCoversLoaded = false;
 
 const heading = (text) => `${text}<span class="heading-dot" aria-hidden="true">.</span>`;
 
@@ -117,6 +120,7 @@ export function openDialog(game = null, wishlist = false, options = {}) {
 function resetCoverSearch() {
   coverSequence++;
   coverResults = [];
+  moreCoversLoaded = false;
   $('#cover-results').innerHTML = '';
   $('#cover-results').classList.add('hidden');
   $('#cover-search').disabled = false;
@@ -139,14 +143,24 @@ const refineRow = (term) => '<div class="cover-refine"><input id="cover-query" t
   + `value="${esc(term)}" aria-label="Nome para buscar a capa" placeholder="Outro nome para buscar">`
   + '<button type="button" class="cancel-button" id="cover-requery">Buscar de novo</button></div>';
 
-function showRefine(term) {
-  $('#cover-results').innerHTML = refineRow(term);
+// Opções de capa na tela: o campo "Buscar de novo", as opções e, enquanto não foram pedidas, o botão
+// "Mais opções" (SteamGridDB). Cada opção mostra a fonte; as da SteamGridDB, também quem fez a imagem.
+function renderCoverResults() {
+  const options = coverResults.map((g, index) => {
+    const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
+    const credit = g.author ? `${sourceLabel(g.source)}, por ${g.author}` : sourceLabel(g.source);
+    const details = [year, (g.platforms || []).join(', '), credit].filter(Boolean).join(' · ');
+    return `<button type="button" class="cover-option" data-cover-index="${index}" title="${esc(`${g.name} (${details})`)}">`
+      + `<img src="${esc(coverSrc(g, 't_cover_small_2x'))}" alt="" loading="lazy"><strong>${esc(g.name)}</strong><small>${esc(details)}</small></button>`;
+  }).join('');
+  const more = moreCoversLoaded ? '' : '<button type="button" class="text-button cover-more" id="cover-more">Mais opções na SteamGridDB</button>';
+  $('#cover-results').innerHTML = refineRow(coverTerm) + options + more;
   $('#cover-results').classList.remove('hidden');
 }
 
-// Busca capas pelo título (na IGDB e, se ela não tiver nenhuma, no TheGamesDB) (ou por term, o nome digitado no campo "Buscar de novo"). Só o nome conta: as
-// opções vêm de todas as plataformas, porque a capa é do jogo e a da plataforma da coleção pode não existir.
-// Cada busca conta no limite de pesquisas.
+// Busca capas pelo título, ou por term (o nome digitado no campo "Buscar de novo"): na IGDB e, se ela não tiver
+// nenhuma, no TheGamesDB. Só o nome conta: as opções vêm de todas as plataformas, porque a capa é do jogo e a da
+// plataforma da coleção pode não existir. Cada busca conta no limite de pesquisas.
 export async function searchCover(term) {
   const title = (term ?? $('#game-title').value).trim();
   const status = $('#cover-status');
@@ -157,32 +171,50 @@ export async function searchCover(term) {
   }
   resetCoverSearch();
   const sequence = coverSequence;
+  coverTerm = title;
   $('#cover-search').disabled = true;
   status.textContent = 'Buscando capas…';
   try {
     const games = (await searchCoverOptions(title)).filter(hasCover);
     if (sequence !== coverSequence) return;
+    coverResults = games;
+    renderCoverResults();
     if (!games.length) {
-      status.textContent = 'Nenhuma capa encontrada. Tente outro nome abaixo.';
-      showRefine(title);
+      status.textContent = 'Nenhuma capa encontrada. Tente outro nome abaixo ou mais opções na SteamGridDB.';
       $('#cover-query').focus();
       return;
     }
-    coverResults = games;
     status.textContent = `Escolha a capa (${games.length} resultado${games.length > 1 ? 's' : ''}, de todas as plataformas).`;
-    $('#cover-results').innerHTML = refineRow(title) + games.map((g, index) => {
-      const year = g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : '';
-      const details = [year, (g.platforms || []).join(', '), sourceLabel(g.source)].filter(Boolean).join(' · ');
-      return `<button type="button" class="cover-option" data-cover-index="${index}" title="${esc(g.name)}">`
-        + `<img src="${esc(coverSrc(g, 't_cover_small_2x'))}" alt="" loading="lazy"><strong>${esc(g.name)}</strong><small>${esc(details)}</small></button>`;
-    }).join('');
-    $('#cover-results').classList.remove('hidden');
   } catch (error) {
     if (sequence !== coverSequence) return;
     status.textContent = databaseError(error);
-    showRefine(title);
+    renderCoverResults();
   } finally {
     if (sequence === coverSequence) $('#cover-search').disabled = false;
+  }
+}
+
+// "Mais opções": capas da SteamGridDB para o mesmo nome, acrescentadas às opções. Só por este clique (os termos da
+// SteamGridDB não permitem uso automatizado). Conta uma pesquisa no limite, como as outras buscas.
+export async function moreCovers() {
+  const sequence = coverSequence;
+  const status = $('#cover-status');
+  const button = $('#cover-more');
+  if (button) button.disabled = true;
+  status.textContent = 'Buscando mais opções na SteamGridDB…';
+  try {
+    const extra = (await fetchMoreCoverOptions(coverTerm)).filter(hasCover);
+    if (sequence !== coverSequence) return;
+    coverResults = [...coverResults, ...extra];
+    moreCoversLoaded = true;
+    renderCoverResults();
+    status.textContent = extra.length
+      ? `Escolha a capa (${coverResults.length} opções; ${extra.length} da SteamGridDB, feitas pela comunidade).`
+      : 'A SteamGridDB não tem capas para este nome. Tente outro nome acima.';
+  } catch (error) {
+    if (sequence !== coverSequence) return;
+    status.textContent = databaseError(error);
+    if (button) button.disabled = false;
   }
 }
 

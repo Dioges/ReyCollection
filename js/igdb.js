@@ -87,6 +87,13 @@ export async function searchIgdbGames(query, platformFilter = '', { limit } = {}
 export const COVER_OPTIONS_LIMIT = 30;
 export const searchCoverOptions = (query) => searchIgdbGames(query, '', { limit: COVER_OPTIONS_LIMIT });
 
+// Mais opções de capa para um nome, da SteamGridDB (ação coverOptions da função). Só para o botão "Mais opções"
+// do formulário: os termos da SteamGridDB não permitem uso automatizado, então a busca em lote não chama isto.
+export async function fetchMoreCoverOptions(query) {
+  const data = await invokeIgdb({ action: 'coverOptions', q: query });
+  return Array.isArray(data?.games) ? data.games : [];
+}
+
 // Capas de jogos já vinculados à IGDB, pelo id: devolve { [igdbId]: imageId } só com os que têm capa.
 // Cada chamada (até 500 ids) conta como uma pesquisa no limite.
 export async function fetchIgdbCovers(ids) {

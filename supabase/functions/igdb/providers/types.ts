@@ -13,6 +13,7 @@ export type GameResult = {
   coverUrl?: string | null; // endereço completo da capa, nas outras fontes (ex.: TheGamesDB)
   summary: string;
   source: string;
+  author?: string; // quem fez a imagem (SteamGridDB), para dar o crédito
 };
 
 export type FilterOption = { id: number; name: string; generation?: number; platformType?: string };
@@ -31,6 +32,8 @@ export interface Provider {
   search?(params: SearchParams): Promise<GameResult[]>;
   coversById?(ids: number[]): Promise<Record<string, string>>;
   filters?(): Promise<Filters>;
+  // Mais opções de capa para um nome, só quando a pessoa pede (botão no formulário), nunca na busca em lote.
+  coverOptions?(query: string): Promise<GameResult[]>;
 }
 
 // Erro de uma fonte, com o tipo, para o disjuntor saber o que fazer:

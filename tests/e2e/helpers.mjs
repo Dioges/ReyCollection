@@ -22,6 +22,7 @@ export const test = base.extend({
     await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'text/javascript', body: MOCK }));
     await page.route('https://images.igdb.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: COVER_SVG }));
     await page.route('https://cdn.thegamesdb.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: COVER_SVG }));
+    await page.route('https://cdn2.steamgriddb.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: COVER_SVG }));
     // O index.html fixa o hash (integrity) da biblioteca do CDN; sem tirá-lo, o navegador recusaria o simulado.
     await page.route((url) => url.pathname === '/' || url.pathname === '/index.html', async (route) => {
       const response = await route.fetch();

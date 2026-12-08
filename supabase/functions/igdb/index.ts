@@ -1,11 +1,13 @@
 // Edge Function de pesquisa de jogos. Recebe as ações do app (filters, search, covers), responde pelo cache
 // quando pode e, senão, consulta as fontes de jogos em ordem (orchestrator.ts), com a cota de cada usuário.
-// As fontes ficam em providers/: a IGDB (principal) e o TheGamesDB (reserva, com capas de caixa).
+// As fontes ficam em providers/: a IGDB (principal), o TheGamesDB (reserva, com capas de caixa) e a SteamGridDB
+// (só mais opções de capa, quando a pessoa pede: ação coverOptions).
 import { withSupabase } from 'npm:@supabase/server@1';
-import { coverKey, createCache, filtersKey, searchKey, secretKey, TTL } from './cache.ts';
+import { coverKey, createCache, filtersKey, normalizeQuery, searchKey, secretKey, TTL } from './cache.ts';
 import { createHealth } from './health.ts';
 import { NoProviderError, searchIsEmpty, withFallback } from './orchestrator.ts';
 import { createIgdbProvider, MAX_COVER_IDS } from './providers/igdb.ts';
+import { createSgdbProvider } from './providers/sgdb.ts';
 import { createTgdbProvider } from './providers/tgdb.ts';
 import type { Filters, GameResult } from './providers/types.ts';
 
@@ -39,6 +41,8 @@ const providers = [
       put: (platforms) => cache.put([{ key: filtersKey('tgdb'), payload: platforms, ttl: TTL.filters }]),
     },
   }),
+  // Sem o secret STEAMGRIDDB_API_KEY, fica de fora. Só tem coverOptions: nunca entra na pesquisa nem no lote.
+  createSgdbProvider({ env }),
 ];
 
 // Conta uma pesquisa na cota do usuário (função igdb_consume_search em supabase/schema.sql).
@@ -120,6 +124,25 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       const { result: games } = await withFallback<GameResult[]>(providers, health, (provider) => provider.search!(params), {
         supports: (p) => Boolean(p.search),
         isEmpty: searchIsEmpty(covers),
+      });
+      await cache.put([{ key, payload: games, ttl: TTL.search }]);
+      return json({ games });
+    }
+
+    // Mais opções de capa para um nome (SteamGridDB). Só pelo botão "Mais opções" do formulário: os termos da
+    // SteamGridDB não permitem uso automatizado, por isso a busca em lote nunca chama esta ação.
+    if (body.action === 'coverOptions') {
+      const query = String(body.q || '').trim().slice(0, 100);
+      if (query.length < 2) return json({ error: 'Digite pelo menos 2 caracteres para pesquisar.' }, 400);
+      if (!providers.some((p) => p.coverOptions && p.configured())) {
+        return json({ error: 'As opções extras de capa não estão configuradas (secret STEAMGRIDDB_API_KEY).' }, 503);
+      }
+      const key = `sgdb:options:${normalizeQuery(query)}`;
+      const cached = (await cache.get([key])).get(key);
+      if (Array.isArray(cached)) return json({ games: cached, cached: true });
+      if (!await consumeSearchQuota(request)) return quotaExceeded(request);
+      const { result: games } = await withFallback(providers, health, (provider) => provider.coverOptions!(query), {
+        supports: (p) => Boolean(p.coverOptions),
       });
       await cache.put([{ key, payload: games, ttl: TTL.search }]);
       return json({ games });

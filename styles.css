@@ -89,6 +89,7 @@ body.dark .selection-bar{background:#262c35;border:1px solid #3a404a}
 .cover-refine input{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:0 9px;font-size:11px;outline:none}
 .cover-refine input:focus{border-color:#c8b45e;box-shadow:0 0 0 3px #d9c56b20}
 .cover-refine .cancel-button{height:32px;font-size:11px;flex:none}
+.cover-more{grid-column:1/-1;justify-self:start;color:#6f6640;text-decoration:underline;padding:4px 0}.cover-more:hover{color:var(--ink)}.cover-more:disabled{opacity:.6;cursor:wait}body.dark .cover-more{color:#d9c56b}body.dark .cover-more:hover{color:#fff}
 /* Escolha da capa na própria lista da busca em lote */
 .covers-pending ul{max-height:380px}
 .covers-pending li{display:block}

@@ -3,7 +3,7 @@ import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
 import { bindCoversDialog, choosePendingCover, openCoversDialog, pickPendingCover, retryPendingCovers, startCovers, stopCovers, togglePendingCover } from './covers.js';
 import { authenticate, commit, databaseError, initializeDatabase, OFFLINE_MESSAGE, refreshFromRemote, signOut } from './db.js';
-import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm, syncFinishedField } from './dialog.js';
+import { chooseCover, closeDialog, moreCovers, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm, syncFinishedField } from './dialog.js';
 import { $, $$ } from './dom.js';
 import { searchIgdb } from './igdb.js';
 import { normalizeGames } from './model.js';
@@ -91,6 +91,7 @@ function handleClick(event) {
   if ((target = closest(event, '[data-cover-index]'))) return chooseCover(Number(target.dataset.coverIndex));
   if (closest(event, '#cover-search')) return searchCover();
   if (closest(event, '#cover-requery')) return searchCover($('#cover-query').value);
+  if (closest(event, '#cover-more')) return moreCovers();
   if (closest(event, '#cover-remove')) return removeCover();
   if ((target = closest(event, '[data-cover-pending]'))) return togglePendingCover(target.dataset.coverPending);
   if ((target = closest(event, '[data-cover-pick]'))) return pickPendingCover(target.dataset.coverPick, Number(target.dataset.index));

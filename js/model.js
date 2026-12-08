@@ -47,7 +47,7 @@ function normalizeSources(raw) {
 export const hasCover = (g) => isImageId(g?.coverImage) || isCoverUrl(g?.coverUrl);
 
 // Nome de cada fonte para mostrar na tela.
-export const SOURCE_LABELS = { igdb: 'IGDB', tgdb: 'TheGamesDB' };
+export const SOURCE_LABELS = { igdb: 'IGDB', tgdb: 'TheGamesDB', sgdb: 'SteamGridDB' };
 export const sourceLabel = (source) => SOURCE_LABELS[source] || source || 'IGDB';
 
 // Endereço da capa de um jogo ou resultado: a da IGDB no tamanho pedido (size) ou o endereço da outra fonte,

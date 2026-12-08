@@ -158,6 +158,56 @@ test.describe('capas do TheGamesDB', () => {
   });
 });
 
+// "Mais opções": capas da SteamGridDB (ação coverOptions), só pelo clique no formulário.
+test.describe('mais opções na SteamGridDB', () => {
+  test.use({ allowedErrors: [/^IGDB Edge Function 503/] });
+  const thumb = (id) => `https://cdn2.steamgriddb.com/thumb/${id}.jpg`;
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(mockIgdb, 'ok');
+    await page.addInitScript((thumbs) => {
+      const igdb = window.MOCK_INVOKE;
+      window.MOCK_INVOKE = async (body) => {
+        if (body.action !== 'coverOptions') return igdb(body);
+        window.SEARCHES.push({ action: body.action, q: body.q });
+        if (body.q === 'Falha') return { error: { message: 'x', context: { status: 503, json: async () => ({ error: 'As opções extras de capa não estão configuradas (secret STEAMGRIDDB_API_KEY).' }) } }, data: null };
+        return { error: null, data: { games: [
+          { id: 10, name: 'Hades', coverImage: null, coverUrl: thumbs[0], source: 'sgdb', author: 'Fulano', platforms: [] },
+          { id: 10, name: 'Hades', coverImage: null, coverUrl: thumbs[1], source: 'sgdb', author: 'Beltrana', platforms: [] },
+        ] } };
+      };
+    }, [thumb(1), thumb(2)]);
+    await openApp(page, 'colecao', { games: [game('hades', 'Hades', 'PC')] });
+  });
+
+  test('acrescenta as opções com o crédito do autor e grava a escolhida', async ({ page }) => {
+    await openCard(page, 'hades');
+    await page.click('#cover-search');
+    await expect(page.locator('.cover-option')).toHaveCount(1);
+    // A busca comum não chama a SteamGridDB: só o botão.
+    expect((await page.evaluate(() => window.SEARCHES)).some((s) => s.action === 'coverOptions')).toBe(false);
+    await page.click('#cover-more');
+    await expect(page.locator('.cover-option')).toHaveCount(3);
+    await expect(page.locator('#cover-more')).toHaveCount(0);
+    await expect(page.locator('.cover-option small').nth(1)).toHaveText('SteamGridDB, por Fulano');
+    await expect(page.locator('#cover-status')).toContainText('2 da SteamGridDB');
+    await page.locator('.cover-option').nth(2).click();
+    await expect(page.locator('#cover-preview img')).toHaveAttribute('src', thumb(2));
+    await submitForm(page);
+    await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+    expect(await remoteGame(page, 'hades')).toMatchObject({ igdbId: null, coverImage: null, coverUrl: thumb(2), coverSource: 'sgdb', sources: { sgdb: 10 } });
+  });
+
+  test('sem a chave na função, avisa e mantém o botão para tentar de novo', async ({ page }) => {
+    await openCard(page, 'hades');
+    await page.fill('#game-title', 'Falha');
+    await page.click('#cover-search');
+    await expect(page.locator('#cover-more')).toBeVisible();
+    await page.click('#cover-more');
+    await expect(page.locator('#cover-status')).toContainText('STEAMGRIDDB_API_KEY');
+    await expect(page.locator('#cover-more')).toBeEnabled();
+  });
+});
+
 test.describe('em lote', () => {
   test('aplica as capas certas, espaça as pesquisas e lista os jogos para escolher', async ({ page }) => {
     await page.addInitScript(mockIgdb, 'ok');
