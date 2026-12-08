@@ -73,9 +73,10 @@ export async function igdbPlatformFilter(platform) {
   return match ? String(match.id) : `platform-name:${encodeURIComponent(platform)}`;
 }
 
-// Pesquisa na IGDB e devolve a lista de jogos (cada um com id, name, platforms, coverImage...).
+// Pesquisa de capas na IGDB: devolve a lista de jogos (cada um com id, name, platforms, coverImage...),
+// incluindo edições e remasters cadastrados como versão de outro jogo (versions; uma função igdb antiga ignora).
 export async function searchIgdbGames(query, platformFilter = '') {
-  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '' });
+  const data = await invokeIgdb({ action: 'search', q: query, platform: platformFilter, genre: '', versions: true });
   return Array.isArray(data?.games) ? data.games : [];
 }
 

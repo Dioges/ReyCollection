@@ -4,7 +4,7 @@ import { commit, databaseError } from './db.js';
 import { openDialog } from './dialog.js';
 import { $, esc } from './dom.js';
 import { fetchIgdbCovers, igdbPlatformFilter, searchIgdbGames } from './igdb.js';
-import { isImageId, pickCover } from './model.js';
+import { coverUrl, isImageId, pickCover } from './model.js';
 import { normalizeName } from './platforms.js';
 import { notify } from './render.js';
 import { state } from './state.js';
@@ -30,6 +30,11 @@ let pendingSnapshot = readPendingSnapshot();
 let pending = [...pendingSnapshot.keys()];
 // Jogos da lista que foram parar nela por erro na pesquisa: a próxima busca tenta de novo.
 let failedIds = new Set();
+// Escolha na própria lista: resultados com capa de cada jogo (os da busca em lote, ou pesquisados ao abrir),
+// o jogo aberto e a mensagem dele (pesquisando, erro).
+const pendingResults = new Map();
+let expanded = null;
+let expandedNote = '';
 
 const missing = () => state.games.filter((g) => !isImageId(g.coverImage));
 
@@ -85,7 +90,7 @@ function renderIntro() {
   $('#covers-copy').textContent = !count && pending.length
     ? 'A busca já passou por todos os jogos sem capa. Os da lista abaixo não tiveram um resultado claro: escolha a capa de cada um.'
     : count
-    ? `${plural(count, 'jogo está sem capa', 'jogos estão sem capa')}. A busca leva até ${minutes} min, porque a IGDB permite `
+    ? `${plural(count, 'jogo está sem capa', 'jogos estão sem capa')} (na coleção e na lista de desejos). A busca leva até ${minutes} min, porque a IGDB permite `
       + 'cerca de 20 pesquisas por minuto. As capas cujo título bate com o do jogo são aplicadas sozinhas; '
       + 'os outros jogos ficam numa lista para você escolher a capa.'
       + (count > DAILY_LIMIT ? ` O limite é de ${DAILY_LIMIT} pesquisas por dia; o que faltar pode ser buscado amanhã.` : '')
@@ -98,7 +103,9 @@ function renderIntro() {
 
 function renderProgress(done, total, found, note = '') {
   $('#covers-progress').classList.remove('hidden');
-  $('#covers-bar').style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  $('#covers-bar').style.width = `${percent}%`;
+  $('#covers-track').setAttribute('aria-valuenow', String(percent));
   $('#covers-count').textContent = note || `${done} de ${total} · ${plural(found, 'capa encontrada', 'capas encontradas')} · ${pending.length} para escolher`;
 }
 
@@ -109,12 +116,72 @@ function renderPending() {
   savePending();
   const box = $('#covers-pending');
   box.classList.toggle('hidden', !games.length);
+  if (!games.some((g) => g.id === expanded)) expanded = null;
   box.innerHTML = games.length
-    ? `<p>Escolha a capa destes ${plural(games.length, 'jogo', 'jogos')}, sem resultado claro na IGDB:</p><ul>${games.map((g) => `<li><span><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></span>`
-      + `<button type="button" class="cancel-button" data-cover-pending="${esc(g.id)}">Escolher capa</button></li>`).join('')}</ul>`
+    ? `<p>Escolha a capa destes ${plural(games.length, 'jogo', 'jogos')}, sem resultado claro na IGDB:</p><ul>${games.map((g) => `<li>`
+      + `<div class="pending-row"><span><strong>${esc(g.title)}</strong><small>${esc(g.platform)}</small></span>`
+      + (running ? '' : `<button type="button" class="cancel-button" data-cover-pending="${esc(g.id)}" aria-expanded="${expanded === g.id}">${expanded === g.id ? 'Fechar' : 'Escolher capa'}</button>`)
+      + `</div>${expanded === g.id ? pendingOptions(g) : ''}</li>`).join('')}</ul>`
       + (running ? '' : '<button type="button" class="text-button covers-retry" id="covers-retry">Pesquisar estes jogos de novo na próxima busca</button>')
     : '';
 }
+
+// Capas para escolher de um jogo da lista, com a opção de buscar por outro nome no formulário.
+function pendingOptions(g) {
+  const id = esc(g.id);
+  const results = pendingResults.get(g.id);
+  let body;
+  if (expandedNote) body = `<p class="pending-note">${esc(expandedNote)}</p>`;
+  else if (results?.length) {
+    body = `<div class="pending-options">${results.map((r, index) => {
+      const year = r.first_release_date ? new Date(r.first_release_date * 1000).getUTCFullYear() : '';
+      return `<button type="button" class="cover-option" data-cover-pick="${id}" data-index="${index}" title="${esc(r.name)}">`
+        + `<img src="${coverUrl(r.coverImage, 't_cover_small_2x')}" alt="" loading="lazy"><strong>${esc(r.name)}</strong><small>${esc(year)}</small></button>`;
+    }).join('')}</div>`;
+  } else body = '<p class="pending-note">Nenhuma capa encontrada com este título.</p>';
+  return `${body}<button type="button" class="text-button pending-form" data-cover-form="${id}">Buscar por outro nome no formulário</button>`;
+}
+
+// Abre (ou fecha) a escolha de capa de um jogo da lista. Sem resultados guardados (ex.: depois de recarregar
+// a página), pesquisa: conta uma pesquisa no limite (duas, se precisar tentar sem a plataforma).
+export async function togglePendingCover(id) {
+  if (running) return;
+  if (expanded === id) {
+    expanded = null;
+    renderPending();
+    return;
+  }
+  const game = state.games.find((g) => g.id === id);
+  if (!game) return;
+  expanded = id;
+  expandedNote = pendingResults.has(id) ? '' : 'Buscando capas na IGDB…';
+  renderPending();
+  if (pendingResults.has(id)) return;
+  let note = '';
+  try {
+    pendingResults.set(id, withCover(await searchFor(game, () => {})));
+  } catch (error) {
+    note = databaseError(error);
+  }
+  // Outro jogo pode ter sido aberto enquanto este pesquisava.
+  if (expanded !== id) return;
+  expandedNote = note;
+  renderPending();
+}
+
+// Aplica a capa escolhida na lista. Um jogo já vinculado à IGDB mantém o vínculo.
+export async function pickPendingCover(id, index) {
+  const game = state.games.find((g) => g.id === id);
+  const chosen = pendingResults.get(id)?.[index];
+  if (!game || !chosen) return;
+  const ok = await save(new Map([[id, { coverImage: chosen.coverImage, igdbId: game.igdbId || chosen.id }]]));
+  if (!ok) return;
+  expanded = null;
+  renderIntro();
+  notify(`Capa de “${game.title}” aplicada.`);
+}
+
+const withCover = (results) => (results || []).filter((r) => isImageId(r?.coverImage));
 
 const stopped = () => Object.assign(new Error('Busca interrompida.'), { stopped: true });
 const time = (date) => date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -274,6 +341,7 @@ export async function startCovers() {
       found++;
     } else {
       pending.push(game.id);
+      pendingResults.set(game.id, withCover(results.get(key)));
     }
     done++;
     renderProgress(done, total, found);
@@ -295,6 +363,8 @@ export async function startCovers() {
 // Tira os jogos da lista para escolher, para a próxima busca pesquisá-los de novo.
 export function retryPendingCovers() {
   pending = [];
+  pendingResults.clear();
+  expanded = null;
   failedIds = new Set();
   pendingSnapshot = new Map();
   savePending();
@@ -306,7 +376,7 @@ export function stopCovers() {
   $('#covers-count').textContent = 'Parando…';
 }
 
-// Fecha a janela de capas e abre o jogo no formulário, já buscando a capa.
+// Fecha a janela de capas e abre o jogo no formulário, já buscando a capa (para tentar outro nome).
 export function choosePendingCover(id) {
   const game = state.games.find((g) => g.id === id);
   if (!game) return;

@@ -89,3 +89,12 @@ body.dark .selection-bar{background:#262c35;border:1px solid #3a404a}
 .cover-refine input{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);padding:0 9px;font-size:11px;outline:none}
 .cover-refine input:focus{border-color:#c8b45e;box-shadow:0 0 0 3px #d9c56b20}
 .cover-refine .cancel-button{height:32px;font-size:11px;flex:none}
+/* Escolha da capa na própria lista da busca em lote */
+.covers-pending ul{max-height:380px}
+.covers-pending li{display:block}
+.pending-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pending-row span{min-width:0;display:flex;flex-direction:column}
+.pending-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:9px}
+.pending-options .cover-option img{width:100%;aspect-ratio:264/374;object-fit:cover;border-radius:4px}
+.pending-note{font-size:11px;color:var(--muted);margin:9px 0 0}
+.pending-form{display:block;margin-top:8px;font-size:11px;color:var(--muted);text-decoration:underline}.pending-form:hover{color:var(--ink)}

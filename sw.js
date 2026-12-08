@@ -3,7 +3,10 @@
 // Arquivos do próprio site: rede primeiro (o app atualizado chega na hora) e, sem rede, a cópia guardada.
 // Biblioteca do Supabase no CDN: a URL tem a versão, então a cópia guardada vale até a versão mudar.
 // O service worker busca o CDN com fetch, por isso a CSP do vercel.json libera cdn.jsdelivr.net em connect-src.
-// O banco, a IGDB, as capas e o Analytics não passam pelo cache.
+// Capas da IGDB: guardadas à parte (COVERS), as últimas MAX_COVERS vistas, para aparecerem também sem internet.
+// O servidor de imagens da IGDB libera CORS, então a cópia é uma resposta normal (não opaca, que pesaria na cota);
+// o fetch do service worker obedece ao connect-src da CSP, que por isso libera images.igdb.com.
+// O banco, a pesquisa na IGDB e o Analytics não passam pelo cache.
 // Ao incluir um arquivo que o app carrega (módulo, fonte, ícone), acrescente-o em SHELL; um teste confere os módulos.
 const CACHE = 'rey-app-v1';
 const SHELL = [
@@ -42,6 +45,9 @@ const SHELL = [
   '/js/stats.js',
 ];
 const SUPABASE_LIBRARY = /^https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+\//;
+const COVERS = 'rey-covers-v1';
+const MAX_COVERS = 1000;
+const IGDB_IMAGE = /^https:\/\/images\.igdb\.com\/igdb\/image\/upload\//;
 
 self.addEventListener('install', (event) => {
   // cache: 'reload' evita copiar uma versão antiga que estivesse no cache HTTP do navegador.
@@ -52,7 +58,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+    .then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== COVERS).map((key) => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
 
@@ -79,6 +85,20 @@ async function cacheFirst(request) {
   return response;
 }
 
+// Capa: a cópia guardada, senão a rede (e guarda). Passando de MAX_COVERS, apaga as mais antigas.
+async function coverFirst(request) {
+  const cache = await caches.open(COVERS);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+  const response = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+  if (response.ok) {
+    await cache.put(request.url, response.clone());
+    const keys = await cache.keys();
+    await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_COVERS)).map((key) => cache.delete(key)));
+  }
+  return response;
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -88,5 +108,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request));
   } else if (SUPABASE_LIBRARY.test(request.url)) {
     event.respondWith(cacheFirst(request));
+  } else if (IGDB_IMAGE.test(request.url)) {
+    event.respondWith(coverFirst(request));
   }
 });

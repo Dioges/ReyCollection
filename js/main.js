@@ -1,7 +1,7 @@
 // Ponto de entrada: liga os eventos da interface e conecta ao banco.
 import './analytics.js';
 import { exportBackup, importBackup } from './backup.js';
-import { bindCoversDialog, choosePendingCover, openCoversDialog, retryPendingCovers, startCovers, stopCovers } from './covers.js';
+import { bindCoversDialog, choosePendingCover, openCoversDialog, pickPendingCover, retryPendingCovers, startCovers, stopCovers, togglePendingCover } from './covers.js';
 import { authenticate, commit, databaseError, initializeDatabase, OFFLINE_MESSAGE, refreshFromRemote, signOut } from './db.js';
 import { chooseCover, closeDialog, openDialog, removeCover, searchCover, selectIgdbGame, showManualFields, submitGameForm, syncFinishedField } from './dialog.js';
 import { $, $$ } from './dom.js';
@@ -63,7 +63,7 @@ function setActivePlatform(platform) {
 // Um único listener trata os cliques de toda a página (inclusive em elementos recriados pelo render).
 // Sem conexão, a coleção fica só para leitura: as ações que gravam avisam antes de abrir qualquer janela.
 // (Abrir um jogo continua possível, para ver os detalhes; salvar é bloqueado em commit.)
-const WRITE_ACTIONS = '#add-game-top, #add-wishlist, #empty-add, #delete-game, [data-action="bought"], [data-tool="import"], [data-tool="covers"], [data-cover-pending], #select-toggle, #bulk-apply';
+const WRITE_ACTIONS = '#add-game-top, #add-wishlist, #empty-add, #delete-game, [data-action="bought"], [data-tool="import"], [data-tool="covers"], [data-cover-pending], [data-cover-pick], #select-toggle, #bulk-apply';
 
 function handleClick(event) {
   let target;
@@ -92,7 +92,9 @@ function handleClick(event) {
   if (closest(event, '#cover-search')) return searchCover();
   if (closest(event, '#cover-requery')) return searchCover($('#cover-query').value);
   if (closest(event, '#cover-remove')) return removeCover();
-  if ((target = closest(event, '[data-cover-pending]'))) return choosePendingCover(target.dataset.coverPending);
+  if ((target = closest(event, '[data-cover-pending]'))) return togglePendingCover(target.dataset.coverPending);
+  if ((target = closest(event, '[data-cover-pick]'))) return pickPendingCover(target.dataset.coverPick, Number(target.dataset.index));
+  if ((target = closest(event, '[data-cover-form]'))) return choosePendingCover(target.dataset.coverForm);
   // Ferramentas da coleção, na janela do perfil.
   if ((target = closest(event, '[data-tool]'))) {
     $('#account-dialog').close();

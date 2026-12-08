@@ -177,11 +177,12 @@ export async function searchCover(term) {
   }
 }
 
-// Usa a capa (e o vínculo com a IGDB) do resultado escolhido. Só é gravada ao salvar o formulário.
+// Usa a capa do resultado escolhido. Só é gravada ao salvar o formulário. Um jogo já vinculado à IGDB mantém
+// o vínculo (a capa pode ser de outra edição); um jogo sem vínculo passa a ter o do resultado.
 export function chooseCover(index) {
   const game = coverResults[index];
   if (!game) return;
-  selectedIgdbGame = { id: game.id, coverImage: game.coverImage };
+  selectedIgdbGame = { id: selectedIgdbGame?.id || game.id, coverImage: game.coverImage };
   resetCoverSearch();
   renderCover('Capa escolhida. Salve para gravar.');
 }

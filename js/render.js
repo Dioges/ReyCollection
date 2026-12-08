@@ -46,10 +46,15 @@ export function notify(message, action = null) {
 
 // Capa em formato de caixa de jogo: faixa com a plataforma em cima (cor da família, como a lombada) e, abaixo,
 // a capa da IGDB inteira ou, sem ela, uma capa gerada com as cores do jogo e o título.
-function coverMarkup(g) {
+// A capa vem em dois tamanhos (264 e 528 px de largura) e o navegador escolhe pela largura do cartão e pela
+// densidade da tela: na tela comum, a menor basta e carrega bem mais rápido.
+// sizes: largura do cartão (na lista da coleção, a capa é uma miniatura de 74 px).
+const COVER_SIZES = '(max-width: 560px) 46vw, (max-width: 1120px) 24vw, 190px';
+
+function coverMarkup(g, sizes = COVER_SIZES) {
   const p = paletteOf(g);
   const face = isImageId(g.coverImage)
-    ? `<img class="game-cover-image" src="${coverUrl(g.coverImage)}" alt="Capa de ${esc(g.title)}" loading="lazy">`
+    ? `<img class="game-cover-image" src="${coverUrl(g.coverImage, 't_cover_big')}" srcset="${coverUrl(g.coverImage, 't_cover_big')} 264w, ${coverUrl(g.coverImage)} 528w" sizes="${sizes}" alt="Capa de ${esc(g.title)}" loading="lazy">`
     : `<div class="cover-art" aria-hidden="true" style="background:linear-gradient(145deg,${p[0]} 0%,${p[1]} 46%,${p[2]} 100%)">`
       + `<span class="art-ghost" aria-hidden="true">${esc(shortTitle(g.title).slice(0, 2).toUpperCase())}</span><i class="art-orb" aria-hidden="true"></i><i class="art-line" aria-hidden="true"></i></div>`
       + `<span class="cover-title" aria-hidden="true">${esc(shortTitle(g.title))}</span>`;
@@ -63,7 +68,7 @@ function coverMarkup(g) {
 // Jogos da coleção: status e nota. Desejos: botão "Comprei!", que leva o jogo para a coleção.
 // Um jogo que você já tem não volta para a lista de desejos.
 // Com selectable (modo de seleção da coleção), o clique marca o jogo em vez de abrir a edição.
-function card(g, selectable = false) {
+function card(g, selectable = false, sizes = COVER_SIZES) {
   const id = esc(g.id);
   const selected = selectable && state.selected.has(g.id);
   const rating = hasRating(g) ? `<span aria-hidden="true">★</span> ${esc(g.rating)}` : 'Sem nota';
@@ -76,7 +81,7 @@ function card(g, selectable = false) {
       + '<span class="select-mark" aria-hidden="true">✓</span>'
     : `<button type="button" class="card-open" data-action="edit" data-id="${id}" aria-label="${g.wishlist ? 'Editar desejo' : 'Editar jogo'}: ${esc(g.title)}"></button>`;
   return `<article class="game-card${selected ? ' selected' : ''}" data-id="${id}">${open}`
-    + `${coverMarkup(g)}<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
+    + `${coverMarkup(g, sizes)}<div class="game-info"><h3 class="game-title" title="${esc(g.title)}">${esc(g.title)}</h3>`
     + `<div class="game-meta">${esc(g.platform)}${g.digital ? ' · Digital' : ''}${g.genre ? ` · ${esc(g.genre)}` : ''}</div>`
     + `<div class="game-bottom">${bottom}</div></div></article>`;
 }
@@ -278,7 +283,7 @@ export function renderCollection() {
   grid.classList.toggle('selecting', state.selecting);
   renderSelectionBar(visible);
   grid.innerHTML = visible.length
-    ? visible.map((g) => card(g, state.selecting)).join('')
+    ? visible.map((g) => card(g, state.selecting, state.listView ? '74px' : COVER_SIZES)).join('')
     : empty('Nenhum jogo encontrado', ownedCount ? 'Tente ajustar os filtros ou a busca.' : 'Adicione seu primeiro jogo para começar sua coleção.', 'Adicionar jogo');
 }
 

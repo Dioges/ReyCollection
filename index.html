@@ -122,7 +122,7 @@
   <dialog class="account-dialog covers-dialog" id="covers-dialog" aria-labelledby="covers-dialog-title">
     <div class="account-dialog-head"><div><p class="eyebrow">CAPAS DA IGDB</p><h2 id="covers-dialog-title">Buscar capas que faltam<span class="heading-dot" aria-hidden="true">.</span></h2></div><button type="button" class="close-button" id="covers-close" aria-label="Fechar">×</button></div>
     <p class="account-dialog-copy" id="covers-copy"></p>
-    <div class="covers-progress hidden" id="covers-progress"><div class="covers-track"><i id="covers-bar"></i></div><small id="covers-count" aria-live="polite"></small></div>
+    <div class="covers-progress hidden" id="covers-progress"><div class="covers-track" id="covers-track" role="progressbar" aria-label="Progresso da busca de capas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="covers-bar"></i></div><small id="covers-count" aria-live="polite"></small></div>
     <div class="covers-pending hidden" id="covers-pending"></div>
     <div class="covers-actions"><button type="button" class="cancel-button hidden" id="covers-stop">Parar</button><button type="button" class="add-button" id="covers-start">Começar</button></div>
   </dialog>

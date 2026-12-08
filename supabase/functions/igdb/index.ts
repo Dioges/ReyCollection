@@ -115,10 +115,12 @@ async function getFilterOptions() {
   return cachedFilters;
 }
 
-async function searchGames(query: string, platformId = '', genreId = '') {
+// versions: inclui edições e remasters que a IGDB cadastra como versão de outro jogo (version_parent), usado
+// na busca de capas; a pesquisa para cadastrar um jogo mostra só os jogos principais.
+async function searchGames(query: string, platformId = '', genreId = '', versions = false) {
   const escapedCharacters: Record<string, string> = { '\\': '\\\\', '"': '\\"', '\r': ' ', '\n': ' ' };
   const safeQuery = query.replace(/[\\"\r\n]/g, (character) => escapedCharacters[character]);
-  const constraints = ['version_parent = null'];
+  const constraints = versions ? [] : ['version_parent = null'];
   let resolvedPlatformId = /^\d+$/.test(platformId) ? platformId : '';
   const genreIdMatch = genreId.match(/^(genre|theme):(\d+)$/);
   let resolvedGenre: [string, string] | null = genreIdMatch ? [genreIdMatch[1], genreIdMatch[2]] : null;
@@ -137,7 +139,8 @@ async function searchGames(query: string, platformId = '', genreId = '') {
   }
   if (resolvedPlatformId) constraints.push(`platforms = ${resolvedPlatformId}`);
   if (resolvedGenre?.[1]) constraints.push(`${resolvedGenre[0]}s = ${resolvedGenre[1]}`);
-  const body = `fields name, first_release_date, genres.name, platforms.name, cover.image_id, summary; search "${safeQuery}"; where ${constraints.join(' & ')}; limit 12;`;
+  const where = constraints.length ? ` where ${constraints.join(' & ')};` : '';
+  const body = `fields name, first_release_date, genres.name, platforms.name, cover.image_id, summary; search "${safeQuery}";${where} limit 12;`;
   const games = await igdbPost('games', body);
   return games.map((game: any) => ({
     id: game.id,
@@ -171,7 +174,8 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       if (query.length < 2) return json({ error: 'Digite pelo menos 2 caracteres para pesquisar.' }, 400);
       const platform = String(body.platform || '');
       const genre = String(body.genre || '');
-      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre]);
+      const versions = body.versions === true;
+      const key = JSON.stringify([query.toLocaleLowerCase('pt-BR'), platform, genre, versions]);
       const cached = cachedSearch(key);
       if (cached) return json({ games: cached });
       if (!await consumeSearchQuota(request)) {
@@ -183,7 +187,7 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
           : 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.';
         return json({ error, limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
-      const games = await searchGames(query, platform, genre);
+      const games = await searchGames(query, platform, genre, versions);
       storeSearch(key, games);
       return json({ games });
     }
