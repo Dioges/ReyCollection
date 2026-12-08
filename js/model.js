@@ -161,8 +161,10 @@ export function skipRegistered(current, imported, isSameSource) {
 const titleKey = (title) => normalizeName(String(title ?? '').trim().replace(/^the\s+/i, ''));
 
 // Escolhe, entre os resultados da IGDB, o jogo com o mesmo título e com capa. Devolve null quando não há um
-// resultado claro; nesse caso a pessoa escolhe a capa no formulário.
+// resultado claro; nesse caso a pessoa escolhe a capa no formulário. Jogos diferentes com o mesmo nome e capas
+// diferentes (ex.: "Resident Evil 4" de 2005 e o remake de 2023) também não são um resultado claro.
 export function pickCover(title, results) {
   const key = titleKey(title);
-  return (results || []).find((r) => isImageId(r?.coverImage) && titleKey(r.name) === key) || null;
+  const matches = (results || []).filter((r) => isImageId(r?.coverImage) && titleKey(r.name) === key);
+  return new Set(matches.map((r) => r.coverImage)).size === 1 ? matches[0] : null;
 }

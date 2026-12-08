@@ -14,11 +14,17 @@ const PACE_MS = 3200;
 // Grava a cada 10 capas encontradas, para não regravar a coleção inteira a cada jogo.
 const SAVE_EVERY = 10;
 const DAILY_LIMIT = 300;
+// Erro passageiro (IGDB fora do ar, conexão instável): tenta de novo uma vez depois de RETRY_MS. Se falhar de
+// novo, o jogo vai para a lista para escolher e a busca segue; MAX_FAILURES jogos seguidos com erro param a busca.
+const RETRY_MS = 5000;
+const MAX_FAILURES = 3;
 
 let running = false;
 let stopRequested = false;
 // Jogos sem resultado claro na última busca (ids), para a pessoa escolher a capa.
 let pending = [];
+// Jogos da lista que foram parar nela por erro na pesquisa: a próxima busca tenta de novo.
+let failedIds = new Set();
 
 const missing = () => state.games.filter((g) => !isImageId(g.coverImage));
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -39,8 +45,9 @@ export function openCoversDialog() {
 
 function renderIntro() {
   renderPending();
-  // Jogos sem capa que ainda não passaram pela busca (os da lista para escolher já passaram).
-  const count = missing().length - pending.length;
+  // Jogos sem capa que ainda não passaram pela busca (os da lista para escolher já passaram, menos os que
+  // entraram nela por erro na pesquisa).
+  const count = missing().length - pending.filter((id) => !failedIds.has(id)).length;
   const minutes = Math.max(1, Math.ceil((count * PACE_MS) / 60000));
   $('#covers-copy').textContent = !count && pending.length
     ? 'A busca já passou por todos os jogos sem capa. Os da lista abaixo não tiveram um resultado claro: escolha a capa de cada um.'
@@ -74,18 +81,47 @@ function renderPending() {
     : '';
 }
 
-// Pesquisa um jogo. No limite por minuto (429), espera 1 minuto e tenta de novo, até duas vezes; se o limite
-// continuar (provavelmente o diário), desiste com a mensagem da função.
+const stopped = () => Object.assign(new Error('Busca interrompida.'), { stopped: true });
+const time = (date) => date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+// Pesquisa um jogo. Erros:
+// - limite diário (429 com limit 'day'): para a busca na hora, dizendo quando ela pode continuar;
+// - limite por minuto (429): espera o minuto acabar e tenta de novo, até duas vezes (sem o detalhe do limite,
+//   de uma função igdb antiga, é tratado assim também);
+// - sessão inválida (401/403): para a busca;
+// - pesquisa recusada (400, ex.: título curto demais): o jogo vai para a lista, sem tentar de novo;
+// - outros (IGDB fora do ar, conexão): tenta de novo uma vez; se falhar, o jogo vai para a lista (skippable).
 async function searchFor(game, progressNote) {
   const filter = await igdbPlatformFilter(game.platform);
-  for (let attempt = 0; ; attempt++) {
+  let limitWaits = 0;
+  let retried = false;
+  for (;;) {
     try {
       return await searchIgdbGames(game.title, filter);
     } catch (error) {
-      if (error.status !== 429 || attempt >= 2 || stopRequested) throw error;
-      progressNote('Limite de pesquisas por minuto atingido; continuando em 1 minuto…');
-      await sleep(61000);
-      if (stopRequested) throw Object.assign(new Error('Busca interrompida.'), { stopped: true });
+      if (stopRequested) throw stopped();
+      if (error.status === 429) {
+        if (error.limit === 'day') {
+          const reset = new Date(error.resetAt);
+          if (!Number.isNaN(reset.getTime())) error.message = `Limite de ${DAILY_LIMIT} pesquisas por dia atingido. A busca pode continuar a partir de ${time(reset)}.`;
+          throw error;
+        }
+        if (limitWaits >= 2) throw error;
+        limitWaits++;
+        const untilReset = Date.parse(error.resetAt) - Date.now();
+        const wait = Number.isFinite(untilReset) ? Math.min(61000, Math.max(2000, untilReset + 1000)) : 61000;
+        progressNote(`Limite de pesquisas por minuto atingido; continuando em ${Math.ceil(wait / 1000)} s…`);
+        await sleep(wait);
+      } else if (error.status === 401 || error.status === 403) {
+        throw error;
+      } else if (error.status === 400 || retried) {
+        throw Object.assign(error, { skippable: true });
+      } else {
+        retried = true;
+        progressNote('A pesquisa falhou; tentando de novo…');
+        await sleep(RETRY_MS);
+      }
+      if (stopRequested) throw stopped();
     }
   }
 }
@@ -109,13 +145,18 @@ export async function startCovers() {
   stopRequested = false;
   $('#covers-start').classList.add('hidden');
   $('#covers-stop').classList.remove('hidden');
-  // Na segunda vez, pula os jogos da lista para escolher: a busca deles daria o mesmo resultado.
+  // Na segunda vez, pula os jogos da lista para escolher (a busca deles daria o mesmo resultado),
+  // menos os que entraram nela por erro na pesquisa.
+  pending = pending.filter((id) => !failedIds.has(id));
+  failedIds = new Set();
   const skip = new Set(pending);
   const queue = missing().filter((g) => !skip.has(g.id));
   const results = new Map();
   const updates = new Map();
   let done = 0;
   let found = 0;
+  let failed = 0;
+  let failuresInRow = 0;
   let error = null;
   renderProgress(0, queue.length, 0);
   for (const game of queue) {
@@ -124,13 +165,28 @@ export async function startCovers() {
     const key = `${normalizeName(game.title)}|${game.platform}`;
     if (!results.has(key)) {
       const started = Date.now();
+      let failure = null;
       try {
         results.set(key, await searchFor(game, (note) => renderProgress(done, queue.length, found, note)));
-      } catch (failure) {
-        if (!failure.stopped) error = failure;
+        failuresInRow = 0;
+      } catch (caught) {
+        failure = caught;
+      }
+      if (failure?.stopped) break;
+      if (failure && (!failure.skippable || ++failuresInRow >= MAX_FAILURES)) {
+        error = failure;
         break;
       }
       if (done + 1 < queue.length) await sleep(PACE_MS - (Date.now() - started));
+      if (failure) {
+        // Erro só neste jogo: ele vai para a lista para escolher e a busca segue.
+        failed++;
+        pending.push(game.id);
+        failedIds.add(game.id);
+        done++;
+        renderProgress(done, queue.length, found);
+        continue;
+      }
     }
     const match = pickCover(game.title, results.get(key));
     if (match) {
@@ -148,7 +204,8 @@ export async function startCovers() {
   }
   if (!await save(updates)) error = error || new Error('Não foi possível salvar as capas no banco.');
   running = false;
-  const summary = `${plural(found, 'capa aplicada', 'capas aplicadas')}${pending.length ? `; ${plural(pending.length, 'jogo para escolher', 'jogos para escolher')}` : ''}.`;
+  const summary = `${plural(found, 'capa aplicada', 'capas aplicadas')}${pending.length ? `; ${plural(pending.length, 'jogo para escolher', 'jogos para escolher')}` : ''}`
+    + `${failed ? ` (${failed} por falha na pesquisa)` : ''}.`;
   renderIntro();
   renderProgress(done, queue.length, found, error ? `${databaseError(error)} ${summary}` : `${stopRequested ? 'Busca interrompida' : 'Busca concluída'}: ${summary}`);
   if (!$('#covers-start').classList.contains('hidden')) $('#covers-start').textContent = 'Continuar a busca';

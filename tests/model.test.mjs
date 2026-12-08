@@ -83,6 +83,11 @@ test('pickCover só aceita o resultado com o mesmo título e com capa', () => {
   assert.equal(pickCover('pokemon sword', [{ id: 4, name: 'Pokémon Sword', coverImage: 'co1' }])?.id, 4);
   assert.equal(pickCover('Cuphead: Physical Edition', [{ id: 5, name: 'Cuphead', coverImage: 'co2' }]), null);
   assert.equal(pickCover('X', undefined), null);
+  // Dois jogos com o mesmo nome e capas diferentes (original e remake): não é um resultado claro.
+  const twins = [{ id: 7, name: 'Resident Evil 4', coverImage: 'co2005' }, { id: 8, name: 'Resident Evil 4', coverImage: 'co2023' }];
+  assert.equal(pickCover('Resident Evil 4', twins), null);
+  // Mesmo nome e mesma capa (resultado repetido): vale o primeiro.
+  assert.equal(pickCover('Resident Evil 4', [twins[0], { ...twins[0], id: 9 }])?.id, 7);
   assert.equal(coverUrl('co1'), 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1.jpg');
 });
 

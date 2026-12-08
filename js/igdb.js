@@ -46,8 +46,13 @@ async function invokeIgdb(body) {
   // Troca a mensagem genérica "non-2xx status code" pela mensagem real devolvida pela função.
   let message = error.message;
   const status = error.context?.status;
+  // No limite de pesquisas (429), a função diz qual foi: 'minute' ou 'day' (e quando volta, em resetAt).
+  let limit;
+  let resetAt;
   try {
     const payload = await error.context?.json?.();
+    limit = payload?.limit;
+    resetAt = payload?.resetAt;
     if (payload?.error) message = payload.error;
     else if (payload?.message) message = status === 401 ? 'Sessão inválida ou expirada. Recarregue a página e tente novamente.' : payload.message;
     console.error('IGDB Edge Function', status, payload);
@@ -55,7 +60,7 @@ async function invokeIgdb(body) {
     if (status) message = `O serviço da IGDB respondeu com erro (HTTP ${status}).`;
   }
   // O status permite tratar o limite de pesquisas (429) de forma diferente dos outros erros.
-  throw Object.assign(new Error(message), { status });
+  throw Object.assign(new Error(message), { status, limit, resetAt });
 }
 
 // Filtro de plataforma da IGDB para uma plataforma da coleção: o id da IGDB quando a lista de plataformas

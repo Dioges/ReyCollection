@@ -8,10 +8,12 @@ function mockIgdb(mode) {
   window.MOCK_INVOKE = async (body) => {
     if (body.action === 'filters') return { error: null, data: { platforms, genres: [], themes: [] } };
     window.SEARCHES.push({ q: body.q, platform: body.platform, t: Date.now() });
-    if (mode === 'limite') {
-      const context = { status: 429, json: async () => ({ error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' }) };
-      return { error: { message: 'Edge Function returned a non-2xx status code', context }, data: null };
-    }
+    const failure = (status, payload) => ({ error: { message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => payload } }, data: null });
+    // Função igdb antiga: o 429 não diz qual limite foi atingido.
+    if (mode === 'limite') return failure(429, { error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' });
+    if (mode === 'dia') return failure(429, { error: 'Limite de 300 pesquisas por dia atingido. Tente novamente amanhã.', limit: 'day', resetAt: '2026-12-08T13:30:00Z' });
+    // A IGDB falha só na pesquisa de Hades.
+    if (mode === 'falha' && body.q === 'Hades') return failure(502, { error: 'Não foi possível acessar a IGDB.' });
     const results = {
       'Elden Ring': [
         { id: 11, name: 'Elden Ring', coverImage: 'capaA', platforms: ['PlayStation 5'] },
@@ -84,14 +86,38 @@ test.describe('em lote', () => {
   });
 
   test.describe('com o limite de pesquisas', () => {
-    test.use({ allowedErrors: [/^IGDB Edge Function 429/] });
+    test.use({ allowedErrors: [/^IGDB Edge Function (429|502)/] });
+
+    test('no limite diário, para na hora e diz quando pode continuar', async ({ page }) => {
+      await page.addInitScript(mockIgdb, 'dia');
+      await openApp(page);
+      await useTool(page, 'covers');
+      await page.click('#covers-start');
+      await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 3000 });
+      await expect(page.locator('#covers-count')).toHaveText(/^Limite de 300 pesquisas por dia atingido\. A busca pode continuar a partir de \d{2}\/\d{2}/);
+      await expect(page.locator('#covers-start')).toHaveText('Continuar a busca');
+      expect(await page.evaluate(() => window.SEARCHES.length)).toBe(1);
+    });
+
+    test('uma falha da IGDB num jogo não interrompe a busca, e ele é pesquisado de novo depois', async ({ page }) => {
+      await page.addInitScript(mockIgdb, 'falha');
+      await openApp(page, 'colecao', { games: [game('hades', 'Hades', 'PC'), game('elden', 'Elden Ring', 'PlayStation 5')] });
+      await useTool(page, 'covers');
+      await page.click('#covers-start');
+      await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 30000 });
+      await expect(page.locator('#covers-count')).toContainText('Busca concluída: 1 capa aplicada; 1 jogo para escolher (1 por falha na pesquisa).');
+      expect((await remoteGame(page, 'elden')).coverImage).toBe('capaA');
+      // Hades foi tentado duas vezes (com uma nova tentativa) e fica para a próxima busca.
+      expect(await page.evaluate(() => window.SEARCHES.filter((s) => s.q === 'Hades').length)).toBe(2);
+      await expect(page.locator('#covers-start')).toHaveText('Continuar a busca');
+    });
 
     test('espera o limite passar e para na hora quando pedido', async ({ page }) => {
       await page.addInitScript(mockIgdb, 'limite');
       await openApp(page);
       await useTool(page, 'covers');
       await page.click('#covers-start');
-      await expect(page.locator('#covers-count')).toHaveText('Limite de pesquisas por minuto atingido; continuando em 1 minuto…');
+      await expect(page.locator('#covers-count')).toHaveText('Limite de pesquisas por minuto atingido; continuando em 61 s…');
       await page.click('#covers-stop');
       await expect(page.locator('#covers-stop')).toBeHidden({ timeout: 2000 });
       await expect(page.locator('#covers-count')).toHaveText('Busca interrompida: 0 capas aplicadas.');

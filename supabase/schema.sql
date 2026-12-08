@@ -83,3 +83,25 @@ $$;
 
 revoke all on function public.igdb_consume_search() from public, anon;
 grant execute on function public.igdb_consume_search() to authenticated;
+
+-- Qual limite o usuário atual atingiu, depois de igdb_consume_search() devolver false: 'day' (300 por dia)
+-- ou 'minute' (20 por minuto), e quando ele volta (reset_at). Só lê; a Edge Function usa a resposta para
+-- o app saber se vale esperar um minuto ou se a busca só continua no dia seguinte.
+create or replace function public.igdb_search_limit()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when u.day_count >= 300 and u.day_start >= now() - interval '1 day'
+      then jsonb_build_object('limit', 'day', 'reset_at', u.day_start + interval '1 day')
+    else jsonb_build_object('limit', 'minute', 'reset_at', u.minute_start + interval '1 minute')
+  end
+  from public.igdb_usage u
+  where u.user_id = auth.uid();
+$$;
+
+revoke all on function public.igdb_search_limit() from public, anon;
+grant execute on function public.igdb_search_limit() to authenticated;

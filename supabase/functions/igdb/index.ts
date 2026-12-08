@@ -49,6 +49,27 @@ async function consumeSearchQuota(request: Request) {
   return (await response.json()) === true;
 }
 
+// Qual limite foi atingido ('minute' ou 'day') e quando volta, pela função igdb_search_limit do schema.sql.
+// Se ela ainda não existir no banco (schema.sql antigo), devolve null e a resposta fica sem esses detalhes.
+async function searchLimit(request: Request): Promise<{ limit: string; reset_at: string } | null> {
+  try {
+    const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/igdb_search_limit`, {
+      method: 'POST',
+      headers: {
+        apikey: request.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '',
+        Authorization: request.headers.get('Authorization') || '',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data && (data.limit === 'day' || data.limit === 'minute') ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 async function getAccessToken() {
   if (accessToken && Date.now() < tokenExpiresAt) return accessToken;
   const clientId = Deno.env.get('TWITCH_CLIENT_ID');
@@ -143,7 +164,13 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       const cached = cachedSearch(key);
       if (cached) return json({ games: cached });
       if (!await consumeSearchQuota(request)) {
-        return json({ error: 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.' }, 429);
+        const detail = await searchLimit(request);
+        const error = detail?.limit === 'day'
+          ? 'Limite de 300 pesquisas por dia atingido. Tente novamente amanhã.'
+          : detail?.limit === 'minute'
+          ? 'Limite de 20 pesquisas por minuto atingido. Aguarde um minuto e tente novamente.'
+          : 'Limite de pesquisas atingido (20 por minuto e 300 por dia). Tente novamente mais tarde.';
+        return json({ error, limit: detail?.limit, resetAt: detail?.reset_at }, 429);
       }
       const games = await searchGames(query, platform, genre);
       storeSearch(key, games);
