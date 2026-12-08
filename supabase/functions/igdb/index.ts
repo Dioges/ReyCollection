@@ -194,7 +194,7 @@ Deno.serve(withSupabase({ auth: 'user' }, async (request) => {
       return json({ games });
     }
     if (body.action === 'covers') {
-      const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(Number))]
+      const ids = [...new Set<number>((Array.isArray(body.ids) ? body.ids : []).map(Number))]
         .filter((id) => Number.isInteger(id) && id > 0);
       if (!ids.length || ids.length > MAX_COVER_IDS) return json({ error: `Informe de 1 a ${MAX_COVER_IDS} ids de jogos.` }, 400);
       // Uma consulta com vários jogos conta como uma pesquisa no limite.
