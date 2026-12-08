@@ -93,11 +93,17 @@ export function openDialog(game = null, wishlist = false, options = {}) {
   hideDuplicateWarning();
   renderCover();
   $('#game-dialog').showModal();
+  const initialFocus = document.activeElement;
   if (!editing) {
     populateIgdbFilters();
     loadIgdbFilters();
   }
-  setTimeout(() => (purchase ? $('#game-price') : editing ? $('#game-title') : $('#igdb-search-input')).focus(), 50);
+  // Leva o foco ao primeiro campo útil, mas só se ele não mudou nesse meio-tempo: quem já clicou em outro
+  // campo e começou a digitar não pode ter o texto desviado para o título.
+  setTimeout(() => {
+    if (document.activeElement !== initialFocus) return;
+    (purchase ? $('#game-price') : editing ? $('#game-title') : $('#igdb-search-input')).focus();
+  }, 50);
   if (editing && options.searchCover) searchCover();
 }
 

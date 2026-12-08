@@ -119,3 +119,42 @@ test('alterações de outro dispositivo aparecem ao voltar para a aba', async ({
   await expect(page.locator('#toast')).toHaveText('A coleção foi atualizada com alterações de outro dispositivo.');
   expect(await titles(page)).toEqual(expect.arrayContaining(['Jogo do celular', 'Elden Ring (editado no celular)']));
 });
+
+test('o rodapé mostra quando a coleção foi salva', async ({ page }) => {
+  await openCard(page, 'ffffff');
+  await page.fill('#game-notes', 'salvo');
+  await submitForm(page);
+  await expect(page.locator('#save-status')).toHaveText('● Coleção salva no banco');
+});
+
+test('falha ao salvar: avisa no rodapé, mantém o diálogo aberto e desfaz a alteração', async ({ page }) => {
+  await page.evaluate(() => { window.MOCK_SAVE_ERROR = 'erro simulado'; });
+  await openCard(page, 'ffffff');
+  await page.fill('#game-notes', 'não vai salvar');
+  await submitForm(page);
+  await expect(page.locator('#save-status')).toHaveText('Falha ao salvar: erro simulado');
+  // O diálogo continua aberto com o que foi digitado, para tentar de novo.
+  await expect(page.locator('#game-dialog')).toHaveAttribute('open');
+  await expect(page.locator('#game-notes')).toHaveValue('não vai salvar');
+  expect((await remoteGame(page, 'ffffff')).notes).toBe('');
+  // Com o banco de volta, o mesmo envio grava.
+  await page.evaluate(() => { window.MOCK_SAVE_ERROR = null; });
+  await submitForm(page);
+  await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
+  expect((await remoteGame(page, 'ffffff')).notes).toBe('não vai salvar');
+});
+
+test('abrir a edição leva o foco ao título, mas não o tira de quem já foi para outro campo', async ({ page }) => {
+  await openCard(page, 'ffffff');
+  await expect(page.locator('#game-title')).toBeFocused();
+  await page.click('#cancel-dialog');
+  // Antes, o foco ia para o título 50 ms depois de abrir, mesmo que outro campo já estivesse em uso:
+  // o texto digitado nesse intervalo acabava no título.
+  const active = await page.evaluate(async () => {
+    document.querySelector('#collection-grid .game-card[data-id="ffffff"] .card-open').click();
+    document.querySelector('#game-notes').focus();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return document.activeElement.id;
+  });
+  expect(active).toBe('game-notes');
+});
