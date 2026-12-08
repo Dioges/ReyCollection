@@ -160,7 +160,7 @@ test.describe('capas do TheGamesDB', () => {
 
 // "Mais opções": capas da SteamGridDB (ação coverOptions), só pelo clique no formulário.
 test.describe('mais opções na SteamGridDB', () => {
-  test.use({ allowedErrors: [/^IGDB Edge Function 503/] });
+  test.use({ allowedErrors: [/^IGDB Edge Function (400|503)/] });
   const thumb = (id) => `https://cdn2.steamgriddb.com/thumb/${id}.jpg`;
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(mockIgdb, 'ok');
@@ -169,6 +169,7 @@ test.describe('mais opções na SteamGridDB', () => {
       window.MOCK_INVOKE = async (body) => {
         if (body.action !== 'coverOptions') return igdb(body);
         window.SEARCHES.push({ action: body.action, q: body.q });
+        if (body.q === 'Antiga') return { error: { message: 'x', context: { status: 400, json: async () => ({ error: 'Ação inválida.' }) } }, data: null };
         if (body.q === 'Falha') return { error: { message: 'x', context: { status: 503, json: async () => ({ error: 'As opções extras de capa não estão configuradas (secret STEAMGRIDDB_API_KEY).' }) } }, data: null };
         return { error: null, data: { games: [
           { id: 10, name: 'Hades', coverImage: null, coverUrl: thumbs[0], source: 'sgdb', author: 'Fulano', platforms: [] },
@@ -195,6 +196,15 @@ test.describe('mais opções na SteamGridDB', () => {
     await submitForm(page);
     await expect(page.locator('#game-dialog')).not.toHaveAttribute('open');
     expect(await remoteGame(page, 'hades')).toMatchObject({ igdbId: null, coverImage: null, coverUrl: thumb(2), coverSource: 'sgdb', sources: { sgdb: 10 } });
+  });
+
+  test('com a função igdb antiga (sem a ação), diz para publicá-la de novo', async ({ page }) => {
+    await openCard(page, 'hades');
+    await page.fill('#game-title', 'Antiga');
+    await page.click('#cover-search');
+    await page.click('#cover-more');
+    await expect(page.locator('#cover-status')).toContainText('versão antiga');
+    await expect(page.locator('#cover-status')).toContainText('supabase functions deploy igdb');
   });
 
   test('sem a chave na função, avisa e mantém o botão para tentar de novo', async ({ page }) => {

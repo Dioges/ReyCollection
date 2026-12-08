@@ -213,7 +213,10 @@ export async function moreCovers() {
       : 'A SteamGridDB não tem capas para este nome. Tente outro nome acima.';
   } catch (error) {
     if (sequence !== coverSequence) return;
-    status.textContent = databaseError(error);
+    // Função igdb publicada antes desta ação existir: ela responde 400 "Ação inválida.".
+    status.textContent = error.status === 400 && /ação inválida/i.test(error.message)
+      ? 'A função igdb publicada no Supabase ainda é a versão antiga, sem esta opção. Publique-a de novo (supabase functions deploy igdb).'
+      : databaseError(error);
     if (button) button.disabled = false;
   }
 }
